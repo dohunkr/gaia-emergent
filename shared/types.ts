@@ -272,6 +272,7 @@ export interface WorldEventLog {
     | 'SETTLEMENT_FOUNDED'
     | 'DISASTER'
     | 'SHAITAN'
+    | 'USER_CHAT'
     | 'WAR'
     | 'DEATH'
     | 'WEATHER'

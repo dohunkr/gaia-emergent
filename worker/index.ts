@@ -14,6 +14,7 @@ const ALLOWED_POST_PATHS = new Set([
   '/api/god/disaster',
   '/api/shaitan/state',
   '/api/shaitan/ability',
+  '/api/chat/send',
 ]);
 
 export default {

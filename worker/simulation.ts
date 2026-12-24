@@ -999,7 +999,19 @@ export function applyTickDecision(
     if (childAgent) {
       childAgent.maturity = brain.maturity;
       childAgent.modelTier = brain.modelTier;
-      childAgent.speech = utter;
+      const wordCount = utter.split(/\s+/).filter(Boolean).length;
+      const isMeta = utter.includes('가까워지고') || utter.includes('탐구') || utter.includes('기록');
+      if (wordCount >= 3 && !isMeta) {
+        childAgent.speech = utter;
+      } else {
+        const casualChild = [
+          `엄마 나 지금 ${brain.vocab[0] ?? '돌'} 배웠어! 근데 배고파`,
+          `와 눈 온다ㅋㅋ 나도 나가서 놀아도 됨?`,
+          `아까 그 ${brain.vocab[1] ?? '사람'} 말투 진짜 웃겼음`,
+          `오늘 저녁 뭐야? 맛있는 거 줘`,
+        ];
+        childAgent.speech = casualChild[(world.tick + brain.corpusSentences) % casualChild.length];
+      }
       childAgent.speechUpdatedTick = world.tick;
       childAgent.thought = `현재 ${brain.vocab.length}개 단어와 손실 ${brain.lossEstimate}로 성장 중.`;
     }
@@ -1426,8 +1438,67 @@ export function applyNaturalDisaster(
 }
 
 /**
- * Shaitan (드라마 '다 이루어질지니' 샤이탄 컨셉) Human-disguised God Avatar Abilities
+ * Handle a direct chat message sent by the user inside the KakaoTalk open chatroom.
+ * Stores the message permanently and makes nearby/random AI agents reply naturally!
  */
+export function applyUserChat(
+  world: WorldSnapshot,
+  miniBrainWeights: Record<string, MiniBrainWeights>,
+  text: string
+): void {
+  const clean = text.trim().slice(0, 200);
+  if (!clean) return;
+
+  world.events.push({
+    id: `evt_u_${Date.now()}`,
+    tick: world.tick,
+    year: world.year,
+    type: 'USER_CHAT',
+    message: clean,
+    source: 'god',
+  });
+
+  // Train MiniBrains gently on the user's natural Korean phrasing!
+  for (const brain of Object.values(miniBrainWeights)) {
+    evolveMiniBrain(brain, [clean], [], 0.8);
+  }
+
+  const aliveAgents = world.agents.filter((a) => a.alive !== false);
+  if (aliveAgents.length === 0) return;
+
+  const responder = aliveAgents[Math.floor(Math.random() * aliveAgents.length)];
+  const lower = clean.toLowerCase();
+  let reply = '';
+
+  if (lower.includes('안녕') || lower.includes('하이') || lower.includes('ㅎㅇ')) {
+    reply = `오 안녕?? 낯선 형이네ㅋㅋ 어디서 왔어?`;
+  } else if (lower.includes('배고') || lower.includes('밥') || lower.includes('치킨') || lower.includes('먹')) {
+    reply = `야 나도 배고파 죽겠음;; 강가 가서 물고기나 구워 먹을래?`;
+  } else if (lower.includes('크리스마스') || lower.includes('메리') || lower.includes('트리') || lower.includes('눈')) {
+    reply = `메리 크리스마스!!🎄 아 근데 눈 와서 손 시려 죽겠네ㅋㅋ`;
+  } else if (lower.includes('전쟁') || lower.includes('싸우') || lower.includes('죽')) {
+    reply = `아 방금 쟤네 무기 갈던데 진짜 큰 싸움 나려나 무섭네`;
+  } else if (lower.includes('집') || lower.includes('건물') || lower.includes('지어')) {
+    reply = `ㅇㅋ 알겠어 지금 돌이랑 나무 챙겨서 바로 올려볼게!`;
+  } else if (lower.includes('샤이탄') || lower.includes('신')) {
+    reply = `헐 진짜 신이야?? 우리 마을 좀 잘 좀 봐줘요ㅠㅠ`;
+  } else if (lower.includes('뭐해') || lower.includes('뭐하')) {
+    reply = `그냥 애들이랑 모닥불 옆에서 수다 떨면서 집 짓는 중ㅋㅋ 넌?`;
+  } else {
+    const replies = [
+      `ㅋㅋㅋ "${clean.slice(0, 18)}" 이거 완전 공감됨`,
+      `오 그런 말도 있구나? 메모해둬야지`,
+      `야 다들 이거 봐라ㅋㅋ "${clean.slice(0, 16)}"래`,
+      `잠깐만 나 지금 일하다가 폰… 아니 돌판 봤어ㅋㅋ 무슨 일?`,
+    ];
+    reply = replies[world.tick % replies.length];
+  }
+
+  responder.speech = reply;
+  responder.speechUpdatedTick = world.tick;
+  responder.emotion = 'joy';
+  world.updatedAt = Date.now();
+}
 export function applyShaitanAbility(
   world: WorldSnapshot,
   ability: ShaitanAbilityType,
@@ -1449,8 +1520,8 @@ export function applyShaitanAbility(
       if (Math.hypot(a.localX - x, a.localZ - z) <= 9.0) {
         a.emotion = 'determined';
         a.inventory.knowledge += 5;
-        a.speech = '방금 낯선 나그네가 속삭였어… 정말 소원이 이뤄질까?';
-        a.thought = '검은 눈동자의 그 사람 말이 자꾸 귓가에 맴돈다.';
+        a.speech = '어 방금 저 까만 코트 입은 사람이 이상한 소리 하고 갔는데 소원 진짜 들어줄까?ㅋㅋ';
+        a.thought = '괜히 신경 쓰이네… 한 번 믿어볼까?';
         affected += 1;
       }
     }

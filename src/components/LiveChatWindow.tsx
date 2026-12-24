@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Send, Users } from 'lucide-react';
 import type { AgentState, WorldEventLog } from '@shared/types';
 import { TRIBE_INFO } from '@shared/geo';
 import { soundEngine } from '../utils/soundEngine';
@@ -33,8 +33,27 @@ export function LiveChatWindow({
   holidayBanner,
 }: LiveChatWindowProps) {
   const [minimized, setMinimized] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const prevCountRef = useRef(0);
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setDraft('');
+    try {
+      await fetch('/api/chat/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+    } finally {
+      setSending(false);
+    }
+  };
 
   const bubbles: ChatBubble[] = [];
 
@@ -42,6 +61,7 @@ export function LiveChatWindow({
     if (
       ev.type === 'DISASTER' ||
       ev.type === 'SHAITAN' ||
+      ev.type === 'USER_CHAT' ||
       ev.type === 'WAR' ||
       ev.type === 'WEDDING' ||
       ev.type === 'BIRTH_MINI_MODEL' ||
@@ -50,7 +70,7 @@ export function LiveChatWindow({
       ev.type === 'WEATHER' ||
       ev.type === 'BUILD'
     ) {
-      const isGod = ev.type === 'DISASTER' || ev.type === 'SHAITAN';
+      const isGod = ev.type === 'DISASTER' || ev.type === 'SHAITAN' || ev.type === 'USER_CHAT';
       bubbles.push({
         id: `ev_${ev.id}`,
         speaker:
@@ -277,6 +297,56 @@ export function LiveChatWindow({
             );
           })}
         </div>
+      )}
+
+      {/* Direct User Chat Input Box (KakaoTalk style) */}
+      {!minimized && (
+        <form
+          onSubmit={handleSend}
+          style={{
+            display: 'flex',
+            gap: 6,
+            padding: '7px 8px',
+            background: '#ffffff',
+            borderTop: '1px solid rgba(15,23,42,0.1)',
+          }}
+        >
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="AI들에게 말 걸기… (Enter)"
+            style={{
+              flex: 1,
+              border: '1px solid #cbd5e1',
+              borderRadius: 8,
+              padding: '5px 8px',
+              fontSize: 11.5,
+              color: '#0f172a',
+              background: '#f8fafc',
+              outline: 'none',
+            }}
+          />
+          <button
+            type="submit"
+            disabled={sending || !draft.trim()}
+            style={{
+              border: 'none',
+              borderRadius: 8,
+              padding: '5px 10px',
+              background: draft.trim() ? '#fee500' : '#e2e8f0',
+              color: '#191919',
+              fontWeight: 700,
+              fontSize: 11.5,
+              cursor: draft.trim() ? 'pointer' : 'default',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+            }}
+          >
+            <Send size={12} /> 전송
+          </button>
+        </form>
       )}
     </div>
   );

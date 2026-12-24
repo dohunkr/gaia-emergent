@@ -21,6 +21,7 @@ import {
   applyNaturalDisaster,
   applyShaitanAbility,
   applyTickDecision,
+  applyUserChat,
   buildLocalChronicleFallback,
   buildLocalFallbackDecision,
   createInitialWorld,
@@ -512,6 +513,19 @@ export class WorldEngine extends DurableObject<Env> {
         return Response.json({ status: 'rescheduled', nextAlarmAt: nextAt });
       }
       return Response.json({ status: 'healthy', nextAlarmAt: existing });
+    }
+
+    // Direct User Chat inside the KakaoTalk Open Chatroom
+    if (path === '/api/chat/send' && request.method === 'POST') {
+      const body = (await request.json()) as { text?: string };
+      const text = (body.text ?? '').trim();
+      if (!text) {
+        return Response.json({ error: 'Empty message' }, { status: 400 });
+      }
+      applyUserChat(this.world, this.miniBrainWeights, text);
+      this.persistBatch([], Object.keys(this.miniBrainWeights), [], [], true);
+      this.broadcast({ type: 'snapshot', payload: this.world });
+      return Response.json({ ok: true, world: this.world });
     }
 
     // WorldBox-style Natural Disasters
