@@ -14,6 +14,7 @@ import { AgentInspector } from './components/AgentInspector';
 import { MiniModelsLab } from './components/MiniModelsLab';
 import { ApiStatusPanel } from './components/ApiStatusPanel';
 import { GodPowersBar } from './components/GodPowersBar';
+import { LiveChatWindow } from './components/LiveChatWindow';
 
 type DashboardTab = 'chronicle' | 'buildings' | 'creations' | 'agents' | 'models' | 'api';
 
@@ -283,6 +284,13 @@ export default function App() {
           {toastMsg}
         </div>
       )}
+
+      {/* Always-visible Live AI Chat & Action Log */}
+      <LiveChatWindow
+        agents={world.agents}
+        events={world.events}
+        onSelectAgent={handleSelectAgent}
+      />
 
       {/* WorldBox Natural Disasters + Shaitan Incarnation Toolbar */}
       <GodPowersBar

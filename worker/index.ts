@@ -2,11 +2,11 @@ import { WorldEngine, type Env } from './world-do';
 
 export { WorldEngine };
 
-const SINGLETON_WORLD_NAME = 'gaia-earth-v2';
+const SINGLETON_WORLD_NAME = 'gaia-earth-v3';
 
 function getWorldStub(env: Env): DurableObjectStub<WorldEngine> {
   const id = env.WORLD_ENGINE.idFromName(SINGLETON_WORLD_NAME);
-  return env.WORLD_ENGINE.get(id);
+  return env.WORLD_ENGINE.get(id, { locationHint: 'wnam' });
 }
 
 const ALLOWED_POST_PATHS = new Set([
