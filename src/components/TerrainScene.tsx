@@ -303,8 +303,6 @@ function TerrainAgent({
   onSelect: () => void;
 }) {
   const rootRef = useRef<THREE.Group>(null);
-  const leftLegRef = useRef<THREE.Mesh>(null);
-  const rightLegRef = useRef<THREE.Mesh>(null);
   const rightArmRef = useRef<THREE.Group>(null);
 
   const seed = useMemo(() => {
@@ -317,7 +315,6 @@ function TerrainAgent({
     new THREE.Vector3(agent.localX, Math.max(WATER_LEVEL + 0.1, getTerrainHeight(agent.localX, agent.localZ)), agent.localZ)
   );
   const color = agent.isChildModel ? '#22d3ee' : TRIBE_INFO[agent.tribeId]?.color ?? '#f97316';
-  const hairColor = seed % 3 === 0 ? '#1e293b' : seed % 3 === 1 ? '#5c3a21' : '#7c2d12';
 
   useFrame(({ clock }, rawDelta) => {
     if (!rootRef.current || agent.alive === false) return;
@@ -353,8 +350,6 @@ function TerrainAgent({
       rootRef.current.rotation.y = Math.atan2(dx, dz);
     }
 
-    if (leftLegRef.current) leftLegRef.current.rotation.x = walkCycle * 0.55;
-    if (rightLegRef.current) rightLegRef.current.rotation.x = -walkCycle * 0.55;
     if (rightArmRef.current) {
       rightArmRef.current.rotation.x = inWater
         ? Math.sin(t * 10) * 0.9
@@ -401,95 +396,67 @@ function TerrainAgent({
           <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} />
         </mesh>
       )}
-      {/* Boots/Legs */}
-      <mesh ref={leftLegRef} position={[-0.08, 0.16, 0]}>
-        <boxGeometry args={[0.1, 0.3, 0.11]} />
-        <meshStandardMaterial color="#292524" />
+      {/* Real Sketchfab Villager GLB Character (with subtle tribe ground ring!) */}
+      <SafeGlbModel
+        url="/models/villager.glb"
+        scale={1.0}
+        position={[0, 0, 0]}
+        fallback={
+          <mesh position={[0, 0.55, 0]} castShadow>
+            <cylinderGeometry args={[0.16, 0.22, 0.9, 8]} />
+            <meshStandardMaterial color={color} />
+          </mesh>
+        }
+      />
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.28, 0.36, 16]} />
+        <meshBasicMaterial color={color} side={THREE.DoubleSide} transparent opacity={0.75} />
       </mesh>
-      <mesh ref={rightLegRef} position={[0.08, 0.16, 0]}>
-        <boxGeometry args={[0.1, 0.3, 0.11]} />
-        <meshStandardMaterial color="#292524" />
-      </mesh>
-      {/* Belted Tunic & Cape */}
-      <mesh position={[0, 0.48, 0]} castShadow>
-        <cylinderGeometry args={[0.15, 0.2, 0.42, 8]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={agent.isChildModel || selected ? color : '#000000'}
-          emissiveIntensity={agent.isChildModel ? 0.5 : 0.2}
-          roughness={0.62}
-        />
-      </mesh>
-      <mesh position={[0, 0.38, 0]}>
-        <cylinderGeometry args={[0.18, 0.18, 0.07, 8]} />
-        <meshStandardMaterial color="#451a03" />
-      </mesh>
-      {/* Right arm + ERA-EVOLVING TOOL (Paleolithic club → Neolithic hoe → Bronze blade → Industrial wrench → AI tablet) */}
-      <group ref={rightArmRef} position={[0.21, 0.56, 0]}>
-        <mesh position={[0, -0.1, 0]}>
-          <boxGeometry args={[0.08, 0.26, 0.08]} />
-          <meshStandardMaterial color="#f5d0b5" />
-        </mesh>
+      {/* Keep compact Era-evolving tool right beside the character */}
+      <group ref={rightArmRef} position={[0.32, 0.62, 0.14]}>
         {era === 0 && (
-          <group position={[0, -0.22, 0.14]} rotation={[0.5, 0, 0]}>
+          <group rotation={[0.4, 0, 0]}>
             <mesh>
-              <cylinderGeometry args={[0.025, 0.04, 0.34, 5]} />
+              <cylinderGeometry args={[0.025, 0.04, 0.36, 5]} />
               <meshStandardMaterial color="#6b4423" />
             </mesh>
-            <mesh position={[0, 0.14, 0]}>
-              <dodecahedronGeometry args={[0.065, 0]} />
+            <mesh position={[0, 0.16, 0]}>
+              <dodecahedronGeometry args={[0.07, 0]} />
               <meshStandardMaterial color="#78716c" />
             </mesh>
           </group>
         )}
         {era === 1 && (
-          <group position={[0, -0.22, 0.16]} rotation={[0.45, 0, 0]}>
+          <group rotation={[0.4, 0, 0]}>
             <mesh>
-              <cylinderGeometry args={[0.02, 0.02, 0.42, 5]} />
+              <cylinderGeometry args={[0.02, 0.02, 0.44, 5]} />
               <meshStandardMaterial color="#78350f" />
             </mesh>
-            <mesh position={[0, 0.19, 0.06]}>
+            <mesh position={[0, 0.2, 0.06]}>
               <boxGeometry args={[0.04, 0.06, 0.16]} />
               <meshStandardMaterial color="#cbd5e1" roughness={0.4} />
             </mesh>
           </group>
         )}
         {(era === 2 || era === 3) && (
-          <group position={[0, -0.22, 0.16]} rotation={[0.35, 0, 0]}>
-            <mesh>
-              <boxGeometry args={[0.035, 0.42, 0.06]} />
-              <meshStandardMaterial color={era === 2 ? '#d97706' : '#e2e8f0'} metalness={0.75} roughness={0.25} />
-            </mesh>
-            <mesh position={[0, -0.14, 0]}>
-              <boxGeometry args={[0.14, 0.03, 0.04]} />
-              <meshStandardMaterial color="#78350f" />
-            </mesh>
-          </group>
+          <mesh rotation={[0.35, 0, 0]}>
+            <boxGeometry args={[0.035, 0.46, 0.06]} />
+            <meshStandardMaterial color={era === 2 ? '#d97706' : '#e2e8f0'} metalness={0.75} />
+          </mesh>
         )}
         {era === 4 && (
-          <group position={[0, -0.22, 0.15]} rotation={[0.5, 0, 0]}>
-            <mesh>
-              <boxGeometry args={[0.05, 0.3, 0.04]} />
-              <meshStandardMaterial color="#eab308" metalness={0.7} roughness={0.3} />
-            </mesh>
-          </group>
+          <mesh rotation={[0.5, 0, 0]}>
+            <boxGeometry args={[0.05, 0.32, 0.04]} />
+            <meshStandardMaterial color="#eab308" metalness={0.7} />
+          </mesh>
         )}
         {era >= 5 && (
-          <mesh position={[0, -0.16, 0.18]} rotation={[-0.6, 0, 0]}>
+          <mesh rotation={[-0.6, 0, 0]}>
             <boxGeometry args={[0.16, 0.2, 0.02]} />
             <meshStandardMaterial color="#06b6d4" emissive="#22d3ee" emissiveIntensity={1.6} />
           </mesh>
         )}
       </group>
-      {/* Head + Hair Cap */}
-      <mesh position={[0, 0.84, 0]}>
-        <sphereGeometry args={[0.17, 12, 12]} />
-        <meshStandardMaterial color={agent.isChildModel ? '#e0f2fe' : '#f5d0b5'} />
-      </mesh>
-      <mesh position={[0, 0.91, -0.02]}>
-        <sphereGeometry args={[0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial color={agent.isChildModel ? '#0284c7' : hairColor} />
-      </mesh>
 
       {selected && (
         <Html position={[0, 1.48, 0]} center distanceFactor={20} zIndexRange={[10, 0]}>
@@ -581,14 +548,17 @@ function ShaitanAvatar({
         <ringGeometry args={[0.48, 0.72, 20]} />
         <meshBasicMaterial color="#e11d48" side={THREE.DoubleSide} transparent opacity={0.88} />
       </mesh>
-      <mesh position={[0, 0.56, 0]} castShadow>
-        <coneGeometry args={[0.34, 1.18, 10]} />
-        <meshStandardMaterial color="#0b0914" emissive="#4c0519" emissiveIntensity={0.65} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 1.28, 0]}>
-        <sphereGeometry args={[0.21, 10, 10]} />
-        <meshStandardMaterial color="#f5d0c5" roughness={0.48} />
-      </mesh>
+      <SafeGlbModel
+        url="/models/shaitan.glb"
+        scale={1.0}
+        position={[0, 0, 0]}
+        fallback={
+          <mesh position={[0, 0.56, 0]} castShadow>
+            <coneGeometry args={[0.34, 1.18, 10]} />
+            <meshStandardMaterial color="#0b0914" emissive="#4c0519" emissiveIntensity={0.65} />
+          </mesh>
+        }
+      />
       <Html position={[0, 1.98, 0]} center distanceFactor={18}>
         <div
           style={{

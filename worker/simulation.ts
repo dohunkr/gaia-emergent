@@ -999,18 +999,22 @@ export function applyTickDecision(
     if (childAgent) {
       childAgent.maturity = brain.maturity;
       childAgent.modelTier = brain.modelTier;
+      const roboticPatterns = ['동굴 속에서', '작은 지능', '내일을 열어', '시작된다', '향기와 함께', '온기가 퍼져', '가까워지고', '탐구', '기록', '불꽃'];
+      const isRobotic = roboticPatterns.some((p) => utter.includes(p));
       const wordCount = utter.split(/\s+/).filter(Boolean).length;
-      const isMeta = utter.includes('가까워지고') || utter.includes('탐구') || utter.includes('기록');
-      if (wordCount >= 3 && !isMeta) {
+      if (wordCount >= 4 && !isRobotic && !utter.endsWith('다.')) {
         childAgent.speech = utter;
       } else {
         const casualChild = [
-          `엄마 나 지금 ${brain.vocab[0] ?? '돌'} 배웠어! 근데 배고파`,
-          `와 눈 온다ㅋㅋ 나도 나가서 놀아도 됨?`,
-          `아까 그 ${brain.vocab[1] ?? '사람'} 말투 진짜 웃겼음`,
-          `오늘 저녁 뭐야? 맛있는 거 줘`,
+          `아 오늘 왤케 춥냐ㅋㅋ 다들 패딩 안 입음?`,
+          `배고파 죽겠네 오늘 저녁 메뉴 뭐야??`,
+          `와 눈 온다ㅋㅋ 나도 나가서 눈사람 만들어도 됨?`,
+          `강 건너 애들 또 무기 챙기더라 좀 무서운데`,
+          `트리 앞에서 사진 찍을 사람 여기 모여라🎄`,
+          `야 나 방금 새 단어 '${brain.vocab.find((w) => !roboticPatterns.some((p) => w.includes(p))) ?? '밥'}' 배웠음ㅋㅋ`,
+          `아 집 언제 다 지어져;; 허리 아파 죽겠네`,
         ];
-        childAgent.speech = casualChild[(world.tick + brain.corpusSentences) % casualChild.length];
+        childAgent.speech = casualChild[(world.tick + childAgent.name.charCodeAt(0) + brain.corpusSentences) % casualChild.length];
       }
       childAgent.speechUpdatedTick = world.tick;
       childAgent.thought = `현재 ${brain.vocab.length}개 단어와 손실 ${brain.lossEstimate}로 성장 중.`;
