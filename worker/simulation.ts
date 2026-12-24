@@ -30,7 +30,6 @@ import {
 import {
   INITIAL_SPAWN_SITES,
   clampToLand,
-  distanceKm,
   getContinentName,
   isLand,
 } from '../shared/geo';
@@ -40,6 +39,7 @@ import {
   TRIBE_VALLEY_ANCHORS,
   clampLocalToLand,
   computeSettlementTier,
+  isWaterAtLocal,
   pickBuildingTypeForEra,
 } from '../shared/terrain';
 import {
@@ -686,34 +686,36 @@ function updateSettlementsAndRoads(world: WorldSnapshot): void {
     s.prosperity = Math.min(100, 12 + completeCount * 11 + world.era * 10);
   }
 
-  // Build inter-city roads/arcs as soon as settlements grow past campfire camps
+  // Clean non-spaghetti roads: connect ONLY adjacent settlements on the SAME riverbank,
+  // plus ONE central bridge connecting West bank to East bank!
+  const west = world.settlements.filter((s) => s.localX < 0).sort((a, b) => a.localZ - b.localZ);
+  const east = world.settlements.filter((s) => s.localX >= 0).sort((a, b) => a.localZ - b.localZ);
+  const kind: TradeRoute['kind'] = world.era >= 5 ? 'data' : 'land';
   const routes: TradeRoute[] = [];
-  for (let i = 0; i < world.settlements.length; i++) {
-    const a = world.settlements[i];
-    const b = world.settlements[(i + 1) % world.settlements.length];
-    if (a.id === b.id) continue;
-    const dist = distanceKm(a.lat, a.lon, b.lat, b.lon);
-    const showRoad =
-      world.era >= 1 || a.buildingCount >= 2 || b.buildingCount >= 2 || dist < 6000;
-    if (showRoad) {
-      const kind: TradeRoute['kind'] =
-        world.era >= 5 ? 'data' : world.era >= 3 ? 'sea' : 'land';
-      routes.push({
-        id: `rt_${a.id}_${b.id}`,
-        fromSettlementId: a.id,
-        toSettlementId: b.id,
-        fromLat: a.lat,
-        fromLon: a.lon,
-        toLat: b.lat,
-        toLon: b.lon,
-        fromX: a.localX,
-        fromZ: a.localZ,
-        toX: b.localX,
-        toZ: b.localZ,
-        kind,
-        era: world.era,
-      });
-    }
+
+  const connectPair = (a: SettlementState, b: SettlementState, routeKind: TradeRoute['kind'] = kind) => {
+    routes.push({
+      id: `rt_${a.id}_${b.id}`,
+      fromSettlementId: a.id,
+      toSettlementId: b.id,
+      fromLat: a.lat,
+      fromLon: a.lon,
+      toLat: b.lat,
+      toLon: b.lon,
+      fromX: a.localX,
+      fromZ: a.localZ,
+      toX: b.localX,
+      toZ: b.localZ,
+      kind: routeKind,
+      era: world.era,
+    });
+  };
+
+  for (let i = 0; i < west.length - 1; i++) connectPair(west[i], west[i + 1]);
+  for (let i = 0; i < east.length - 1; i++) connectPair(east[i], east[i + 1]);
+  // Single clean central bridge crossing the river
+  if (west.length > 0 && east.length > 0) {
+    connectPair(west[Math.floor(west.length / 2)], east[Math.floor(east.length / 2)], world.era >= 5 ? 'data' : 'sea');
   }
   world.tradeRoutes = routes;
 }
@@ -737,6 +739,30 @@ export function applyTickDecision(
   // Prune expired disaster visual effects
   const now = Date.now();
   world.disasters = world.disasters.filter((d) => now - d.createdAt < d.durationMs + 4000);
+
+  // Dynamic weather cycle every 5 ticks
+  if (world.tick % 5 === 0) {
+    const weatherCycle: Array<NonNullable<WorldSnapshot['weather']>> = ['clear', 'cloudy', 'rain', 'clear', 'storm', 'clear', 'snow'];
+    const nextW = weatherCycle[(Math.floor(world.tick / 5)) % weatherCycle.length];
+    if (world.weather !== nextW) {
+      world.weather = nextW;
+      const wLabel: Record<string, string> = {
+        clear: '☀️ 맑음',
+        cloudy: '☁️ 구름 많음',
+        rain: '🌧 비가 내립니다',
+        storm: '⛈ 폭풍우가 몰아칩니다',
+        snow: '❄️ 눈이 내립니다',
+      };
+      world.events.push({
+        id: makeId('evt_w', world.tick, 99),
+        tick: world.tick,
+        year: world.year,
+        type: 'WEATHER',
+        message: `날씨 변화: ${wLabel[nextW] ?? nextW}`,
+        source: 'system',
+      });
+    }
+  }
 
   const newEvents: WorldEventLog[] = [];
   const newCreations: CreationRecord[] = [];
@@ -837,10 +863,26 @@ export function applyTickDecision(
       }
     }
 
-    agent.energy =
-      act.action === 'REST'
-        ? Math.min(100, agent.energy + 18)
-        : Math.max(20, Math.min(100, agent.energy - 3));
+    // Check swimming / drowning if agent enters the river!
+    const inWater = isWaterAtLocal(agent.localX, agent.localZ);
+    agent.swimming = inWater;
+    if (inWater) {
+      agent.energy = Math.max(0, agent.energy - 18);
+      agent.speech = '으악! 강물에 빠졌어! 헤엄쳐서 나가야 해!';
+      agent.emotion = 'anxious';
+      if (agent.energy <= 0 && agent.alive !== false) {
+        agent.alive = false;
+        agent.causeOfDeath = '강물에 휩쓸려 익사';
+        agent.deathTick = world.tick;
+        world.deathsCount = (world.deathsCount ?? 0) + 1;
+        pushEvent('DEATH', `🪦 ${agent.name}이(가) 강물에 휩쓸려 익사했습니다.`, [agent.id], 'system');
+      }
+    } else {
+      agent.energy =
+        act.action === 'REST'
+          ? Math.min(100, agent.energy + 18)
+          : Math.max(12, Math.min(100, agent.energy - 3));
+    }
 
     if (act.speech) {
       agent.memories = [
@@ -1216,8 +1258,23 @@ export function applyNaturalDisaster(
   }
 
   for (const a of world.agents) {
+    if (a.alive === false) continue;
     const dist = Math.hypot(a.localX - x, a.localZ - z);
-    if (dist <= radius + 2) {
+    if (dist <= radius * 0.55 && (type === 'meteor' || type === 'lightning')) {
+      a.alive = false;
+      a.causeOfDeath = `${labelMap[type]} 직격`;
+      a.deathTick = world.tick;
+      world.deathsCount = (world.deathsCount ?? 0) + 1;
+      world.events.push({
+        id: `evt_die_${Date.now()}_${a.id}`,
+        tick: world.tick,
+        year: world.year,
+        type: 'DEATH',
+        message: `🪦 ${a.name}이(가) ${labelMap[type]}에 휘말려 사망했습니다.`,
+        actorIds: [a.id],
+        source: 'god',
+      });
+    } else if (dist <= radius + 2) {
       a.emotion = 'anxious';
       a.speech = `${labelMap[type]}! 하늘이 노했나 봐! 어서 피해!`;
       a.thought = '신비한 자연의 분노 앞에서 경외감과 두려움이 밀려온다.';

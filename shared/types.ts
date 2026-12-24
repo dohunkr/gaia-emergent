@@ -52,6 +52,8 @@ export type SettlementTier =
 
 export type DisasterType = 'lightning' | 'meteor' | 'earthquake' | 'tornado' | 'flood';
 
+export type WeatherType = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
+
 export type ShaitanAbilityType = 'whisper' | 'dark_flame' | 'revelation' | 'blink';
 
 export interface BuildingState {
@@ -156,6 +158,10 @@ export interface AgentState {
   energy: number; // 0..100
   maturity: number; // 0..100 (100 = adult)
   action: AgentActionType;
+  alive?: boolean;
+  swimming?: boolean;
+  causeOfDeath?: string;
+  deathTick?: number;
   speech: string;
   thought: string;
   speechUpdatedTick: number;
@@ -266,6 +272,8 @@ export interface WorldEventLog {
     | 'SETTLEMENT_FOUNDED'
     | 'DISASTER'
     | 'SHAITAN'
+    | 'DEATH'
+    | 'WEATHER'
     | 'MODEL_ROTATE'
     | 'CHRONICLE';
   message: string;
@@ -328,6 +336,8 @@ export interface WorldSnapshot {
   buildings: BuildingState[];
   buildingLogs: BuildingTimelineEntry[];
   disasters: DisasterEvent[];
+  weather?: WeatherType;
+  deathsCount?: number;
   shaitan: ShaitanState;
   tradeRoutes: TradeRoute[];
   relations: AffinityEdge[];

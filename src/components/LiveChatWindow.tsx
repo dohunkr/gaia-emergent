@@ -41,7 +41,16 @@ export function LiveChatWindow({ agents, events, onSelectAgent }: LiveChatWindow
   const entries: ChatEntry[] = [];
 
   for (const ev of events.slice(-14)) {
-    if (ev.type === 'DISASTER' || ev.type === 'SHAITAN' || ev.type === 'WEDDING' || ev.type === 'BIRTH_MINI_MODEL' || ev.type === 'ERA_UP' || ev.type === 'BUILD') {
+    if (
+      ev.type === 'DISASTER' ||
+      ev.type === 'SHAITAN' ||
+      ev.type === 'WEDDING' ||
+      ev.type === 'BIRTH_MINI_MODEL' ||
+      ev.type === 'ERA_UP' ||
+      ev.type === 'BUILD' ||
+      ev.type === 'DEATH' ||
+      ev.type === 'WEATHER'
+    ) {
       entries.push({
         id: `ev_${ev.id}`,
         speaker:
@@ -49,19 +58,27 @@ export function LiveChatWindow({ agents, events, onSelectAgent }: LiveChatWindow
             ? '⚡ 신의 권능'
             : ev.type === 'SHAITAN'
               ? '🕳 샤이탄'
-              : ev.type === 'WEDDING'
-                ? '💍 결혼식'
-                : ev.type === 'BIRTH_MINI_MODEL'
-                  ? '🧬 탄생'
-                  : '📢 월드',
+              : ev.type === 'DEATH'
+                ? '🪦 사망 기록'
+                : ev.type === 'WEATHER'
+                  ? '🌦 날씨'
+                  : ev.type === 'WEDDING'
+                    ? '💍 결혼식'
+                    : ev.type === 'BIRTH_MINI_MODEL'
+                      ? '🧬 탄생'
+                      : '📢 월드',
         color:
-          ev.type === 'DISASTER'
-            ? '#fb923c'
-            : ev.type === 'SHAITAN'
-              ? '#fb7185'
-              : ev.type === 'BIRTH_MINI_MODEL'
-                ? '#22d3ee'
-                : '#fcd34d',
+          ev.type === 'DEATH'
+            ? '#f87171'
+            : ev.type === 'DISASTER'
+              ? '#fb923c'
+              : ev.type === 'SHAITAN'
+                ? '#fb7185'
+                : ev.type === 'WEATHER'
+                  ? '#7dd3fc'
+                  : ev.type === 'BIRTH_MINI_MODEL'
+                    ? '#22d3ee'
+                    : '#fcd34d',
         badge: `#${ev.tick}`,
         text: ev.message,
         tick: ev.tick,

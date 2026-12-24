@@ -146,11 +146,21 @@ export class WorldEngine extends DurableObject<Env> {
     if (savedWorld) {
       try {
         const parsed = JSON.parse(savedWorld) as WorldSnapshot;
-        // Upgrade v1 snapshots cleanly to v2 with buildings, disasters, and shaitan
-        if (parsed.version === 2 && Array.isArray(parsed.buildings)) {
-          this.world = parsed;
-          this.lastPersistedTick = this.world.tick;
+        // Preserve ALL existing research data permanently — backfill new optional fields safely
+        if (!Array.isArray(parsed.buildings)) parsed.buildings = [];
+        if (!Array.isArray(parsed.buildingLogs)) parsed.buildingLogs = [];
+        if (!Array.isArray(parsed.disasters)) parsed.disasters = [];
+        if (!parsed.shaitan) {
+          parsed.shaitan = { active: false, x: 0, z: 4.5, facing: 0, whisperCount: 0, chaosScore: 0, blessCount: 0 };
         }
+        if (!parsed.weather) parsed.weather = 'clear';
+        if (typeof parsed.deathsCount !== 'number') parsed.deathsCount = 0;
+        for (const a of parsed.agents) {
+          if (typeof a.alive !== 'boolean') a.alive = true;
+          if (typeof a.swimming !== 'boolean') a.swimming = false;
+        }
+        this.world = parsed;
+        this.lastPersistedTick = this.world.tick;
       } catch {
         this.world = null;
       }
@@ -537,6 +547,16 @@ export class WorldEngine extends DurableObject<Env> {
       this.world.rotator = this.rotator.getSnapshot();
       this.world.metrics.connectedObservers = this.ctx.getWebSockets().length;
       return Response.json(this.world);
+    }
+
+    // Export complete permanent research dataset as JSON download
+    if (path === '/api/export') {
+      return new Response(JSON.stringify(this.world, null, 2), {
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="gaia-research-tick-${this.world.tick}.json"`,
+        },
+      });
     }
 
     if (path === '/api/buildings') {

@@ -48,6 +48,15 @@ export function HudTopBar({
   const childCount = world.miniBrains.length;
   const fallback = world.rotator.fallbackActive;
 
+  const weatherEmoji: Record<string, string> = {
+    clear: '☀️ 맑음',
+    cloudy: '☁️ 흐림',
+    rain: '🌧 비',
+    storm: '⛈ 폭풍',
+    snow: '❄️ 눈',
+  };
+  const weatherLabel = weatherEmoji[world.weather ?? 'clear'] ?? '☀️ 맑음';
+
   return (
     <header className="hud-top">
       {/* Brand + Observer-Only indicator */}
@@ -159,6 +168,17 @@ export function HudTopBar({
         >
           <Sun size={13} /> {dayNightSpeed}x
         </button>
+        <span className="hud-btn" style={{ cursor: 'default', fontSize: 11 }}>
+          {weatherLabel}
+        </span>
+        <a
+          href="/api/export"
+          className="hud-btn"
+          style={{ textDecoration: 'none', fontSize: 11, borderColor: 'rgba(52,211,153,0.45)' }}
+          title="영구 SQLite 연구 데이터 JSON 다운로드"
+        >
+          💾 데이터
+        </a>
         <button
           type="button"
           className="hud-btn active"

@@ -197,12 +197,13 @@ export default function App() {
               ? { position: [0, 16.5, 25.5], fov: 44, near: 0.2, far: 180 }
               : { position: [0, 1.8, 6.2], fov: 42, near: 0.1, far: 150 }
           }
-          dpr={[1, 2]}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
+          dpr={1}
+          gl={{ antialias: false, powerPreference: 'high-performance' }}
         >
           {viewMode === 'terrain' ? (
             <TerrainScene
               era={world.era}
+              weather={world.weather ?? 'clear'}
               agents={world.agents}
               settlements={world.settlements}
               buildings={world.buildings ?? []}
@@ -398,7 +399,7 @@ export default function App() {
           </span>
         </div>
         <div className="font-mono" style={{ fontSize: 10.5, color: '#94a3b8', flexShrink: 0 }}>
-          건물 {(world.buildings ?? []).filter((b) => b.status !== 'DESTROYED').length} · 도시 {world.settlements.length} · 창작 {world.creations.length}
+          건물 {(world.buildings ?? []).filter((b) => b.status !== 'DESTROYED').length} · 사망 {world.deathsCount ?? 0} · 도시 {world.settlements.length}
         </div>
       </footer>
     </div>

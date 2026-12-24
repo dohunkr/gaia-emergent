@@ -2,6 +2,7 @@ import { WorldEngine, type Env } from './world-do';
 
 export { WorldEngine };
 
+// Permanent singleton ID — DO NOT rename this so research data persists forever across deploys.
 const SINGLETON_WORLD_NAME = 'gaia-earth-v3';
 
 function getWorldStub(env: Env): DurableObjectStub<WorldEngine> {
