@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WATER_LEVEL, getTerrainHeight, isWaterAtLocal } from '@shared/terrain';
 import type { BuildingState, TradeRoute } from '@shared/types';
+import { SafeGlbModel } from './GlbBuildingLoader';
 
 export interface CraftTexturePack {
   stone: THREE.CanvasTexture;
@@ -209,7 +210,6 @@ export function HighCraftBuilding({
   const isBuilding = b.status === 'PLANNED' || b.status === 'CONSTRUCTING';
   const isDestroyed = b.status === 'DESTROYED';
   const bodyRef = useRef<THREE.Group>(null);
-  const flameRef = useRef<THREE.Mesh>(null);
   const smokeRef = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }) => {
@@ -217,13 +217,6 @@ export function HighCraftBuilding({
     if (bodyRef.current) {
       const targetScaleY = isDestroyed ? 0.2 : b.status === 'COMPLETE' ? 1 : progressRatio;
       bodyRef.current.scale.y = THREE.MathUtils.lerp(bodyRef.current.scale.y, targetScaleY, 0.08);
-    }
-    if (flameRef.current) {
-      flameRef.current.scale.set(
-        0.92 + Math.sin(t * 9 + b.localX) * 0.14,
-        0.82 + Math.sin(t * 13 + b.localZ) * 0.28,
-        0.92 + Math.cos(t * 8 + b.localX) * 0.14
-      );
     }
     if (smokeRef.current) {
       const cy = (t * 0.55 + b.localX) % 1;
@@ -263,80 +256,34 @@ export function HighCraftBuilding({
       {isBuilding && <TimberScaffolding />}
 
       <group ref={bodyRef} scale={[1, progressRatio, 1]}>
-        {/* 1. Campfire: Stone hearth ring + crossed logs + layered glowing flame */}
+        {/* 1. Campfire: Real Sketchfab Low-Poly Campfire GLB with animated flame light */}
         {b.type === 'campfire' && (
-          <group>
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-              <mesh
-                key={i}
-                position={[
-                  Math.cos((i * Math.PI * 2) / 8) * 0.46,
-                  0.13,
-                  Math.sin((i * Math.PI * 2) / 8) * 0.46,
-                ]}
-              >
-                <dodecahedronGeometry args={[0.14, 0]} />
-                <meshStandardMaterial color={i % 2 === 0 ? '#78716c' : '#57534e'} roughness={0.95} />
+          <SafeGlbModel
+            url="/models/campfire.glb"
+            scale={1.05}
+            position={[0, 0.05, 0]}
+            fallback={
+              <mesh position={[0, 0.46, 0]}>
+                <coneGeometry args={[0.25, 0.72, 7]} />
+                <meshStandardMaterial color="#fb923c" emissive="#f97316" emissiveIntensity={3.2} />
               </mesh>
-            ))}
-            <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[0.38, 12]} />
-              <meshBasicMaterial color="#9a3412" />
-            </mesh>
-            <mesh position={[0, 0.18, 0]} rotation={[0.35, 0.4, Math.PI / 2]}>
-              <cylinderGeometry args={[0.055, 0.065, 0.72, 6]} />
-              <meshStandardMaterial map={textures.wood} />
-            </mesh>
-            <mesh position={[0, 0.18, 0]} rotation={[-0.35, -0.9, Math.PI / 2]}>
-              <cylinderGeometry args={[0.055, 0.065, 0.72, 6]} />
-              <meshStandardMaterial map={textures.wood} />
-            </mesh>
-            <mesh ref={flameRef} position={[0, 0.46, 0]}>
-              <coneGeometry args={[0.25, 0.72, 7]} />
-              <meshStandardMaterial color="#fb923c" emissive="#f97316" emissiveIntensity={3.2} />
-            </mesh>
-            <mesh position={[0, 0.34, 0]}>
-              <coneGeometry args={[0.13, 0.42, 6]} />
-              <meshBasicMaterial color="#fef08a" />
-            </mesh>
-          </group>
+            }
+          />
         )}
 
-        {/* 2. Hut: Timber-framed round cottage with layered thatched roof, woodpile & glowing door */}
+        {/* 2. Hut: Real Sketchfab Traditional Thatched Hut GLB */}
         {b.type === 'hut' && (
-          <group>
-            <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.68, 0.76, 0.92, 12]} />
-              <meshStandardMaterial map={textures.plaster} roughness={0.9} />
-            </mesh>
-            {/* Overhanging layered thatch roof */}
-            <mesh position={[0, 1.18, 0]} castShadow>
-              <coneGeometry args={[1.08, 0.88, 12]} />
-              <meshStandardMaterial map={textures.thatch} roughness={0.94} />
-            </mesh>
-            <mesh position={[0, 1.62, 0]}>
-              <cylinderGeometry args={[0.1, 0.18, 0.18, 8]} />
-              <meshStandardMaterial color="#6b4423" roughness={0.95} />
-            </mesh>
-            {/* Timber porch frame + warm door */}
-            <mesh position={[0, 0.4, 0.72]}>
-              <boxGeometry args={[0.38, 0.54, 0.14]} />
-              <meshStandardMaterial map={textures.wood} />
-            </mesh>
-            <mesh position={[0, 0.38, 0.78]}>
-              <boxGeometry args={[0.26, 0.44, 0.05]} />
-              <meshStandardMaterial
-                color={b.status === 'COMPLETE' ? '#fde68a' : '#3b2414'}
-                emissive={b.status === 'COMPLETE' ? '#f59e0b' : '#000000'}
-                emissiveIntensity={b.status === 'COMPLETE' ? 1.8 : 0}
-              />
-            </mesh>
-            {/* Side firewood stack */}
-            <mesh position={[0.78, 0.18, 0.1]} rotation={[0, 0.3, Math.PI / 2]}>
-              <cylinderGeometry args={[0.08, 0.08, 0.42, 6]} />
-              <meshStandardMaterial map={textures.wood} />
-            </mesh>
-          </group>
+          <SafeGlbModel
+            url="/models/hut.glb"
+            scale={0.95}
+            position={[0, 0.04, 0]}
+            fallback={
+              <mesh position={[0, 0.5, 0]} castShadow>
+                <cylinderGeometry args={[0.68, 0.76, 0.92, 12]} />
+                <meshStandardMaterial map={textures.plaster} roughness={0.9} />
+              </mesh>
+            }
+          />
         )}
 
         {/* 3. Farm: Wooden fenced terraced plot with golden wheat rows */}
@@ -367,35 +314,19 @@ export function HighCraftBuilding({
           </group>
         )}
 
-        {/* 4. Granary / House: Half-timbered cottage with terracotta tiled roof, chimney & warm windows */}
+        {/* 4. Granary / House: Real Sketchfab Medieval House GLB */}
         {(b.type === 'granary' || b.type === 'house') && (
-          <group>
-            <mesh position={[0, 0.68, 0]} castShadow receiveShadow>
-              <boxGeometry args={[1.38, 1.24, 1.15]} />
-              <meshStandardMaterial map={textures.plaster} roughness={0.84} />
-            </mesh>
-            {/* Overhanging tiled pitched roof */}
-            <mesh position={[0, 1.56, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-              <coneGeometry args={[1.24, 0.85, 4]} />
-              <meshStandardMaterial map={textures.tileRoof} roughness={0.76} />
-            </mesh>
-            {/* Stone chimney */}
-            <mesh position={[0.42, 1.72, -0.25]} castShadow>
-              <boxGeometry args={[0.24, 0.65, 0.24]} />
-              <meshStandardMaterial map={textures.stone} />
-            </mesh>
-            {/* Glowing windows & timber door */}
-            {[-0.36, 0.36].map((wx, i) => (
-              <mesh key={i} position={[wx, 0.78, 0.59]}>
-                <boxGeometry args={[0.26, 0.26, 0.04]} />
-                <meshBasicMaterial color={b.status === 'COMPLETE' ? '#fde047' : '#334155'} />
+          <SafeGlbModel
+            url="/models/house.glb"
+            scale={0.95}
+            position={[0, 0.04, 0]}
+            fallback={
+              <mesh position={[0, 0.68, 0]} castShadow>
+                <boxGeometry args={[1.38, 1.24, 1.15]} />
+                <meshStandardMaterial map={textures.plaster} roughness={0.84} />
               </mesh>
-            ))}
-            <mesh position={[0, 0.36, 0.59]}>
-              <boxGeometry args={[0.28, 0.48, 0.05]} />
-              <meshStandardMaterial map={textures.wood} />
-            </mesh>
-          </group>
+            }
+          />
         )}
 
         {/* 5. Wall: Crenelated stone rampart + corner watchtower */}
@@ -479,36 +410,19 @@ export function HighCraftBuilding({
           </group>
         )}
 
-        {/* 8. Skyscraper: Setback glass tower + illuminated spire */}
+        {/* 8. Skyscraper: Real Sketchfab Low-Poly Skyscraper GLB */}
         {b.type === 'skyscraper' && (
-          <group>
-            <mesh position={[0, 1.4, 0]} castShadow receiveShadow>
-              <boxGeometry args={[1.45, 2.8, 1.45]} />
-              <meshStandardMaterial
-                map={textures.glassTower}
-                emissiveMap={textures.glassTower}
-                emissive="#38bdf8"
-                emissiveIntensity={b.status === 'COMPLETE' ? 0.85 : 0.15}
-                roughness={0.18}
-                metalness={0.82}
-              />
-            </mesh>
-            <mesh position={[0, 3.9, 0]} castShadow>
-              <boxGeometry args={[1.05, 2.4, 1.05]} />
-              <meshStandardMaterial
-                map={textures.glassTower}
-                emissiveMap={textures.glassTower}
-                emissive="#7dd3fc"
-                emissiveIntensity={b.status === 'COMPLETE' ? 0.95 : 0.15}
-                roughness={0.15}
-                metalness={0.85}
-              />
-            </mesh>
-            <mesh position={[0, 5.65, 0]}>
-              <cylinderGeometry args={[0.04, 0.08, 1.2, 6]} />
-              <meshStandardMaterial color="#e0f2fe" emissive="#22d3ee" emissiveIntensity={1.6} />
-            </mesh>
-          </group>
+          <SafeGlbModel
+            url="/models/skyscraper.glb"
+            scale={1.0}
+            position={[0, 0.04, 0]}
+            fallback={
+              <mesh position={[0, 2.2, 0]} castShadow>
+                <boxGeometry args={[1.2, 4.4, 1.2]} />
+                <meshStandardMaterial map={textures.glassTower} roughness={0.2} metalness={0.8} />
+              </mesh>
+            }
+          />
         )}
 
         {/* 9. Datacenter: Metallic octagonal base + glowing holographic dome */}

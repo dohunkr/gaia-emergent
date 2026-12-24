@@ -30,6 +30,7 @@ import {
   createCraftTexturePack,
   createSmoothTerrainAlbedoTexture,
 } from './HighCraftModels';
+import { SafeGlbModel } from './GlbBuildingLoader';
 
 interface TerrainSceneProps {
   era: EraId;
@@ -664,68 +665,25 @@ function DisasterVfx({ disaster }: { disaster: DisasterEvent }) {
   );
 }
 
-/** Festive Seoul-Date Christmas Tree placed on dry plaza land during Dec 23–26 */
+/** Festive Seoul-Date Christmas Tree — Real Sketchfab GLB! */
 function ChristmasTree() {
-  const starRef = useRef<THREE.Mesh>(null);
   const tx = -9.5;
   const tz = 0.0;
   const ty = Math.max(WATER_LEVEL + 0.3, getTerrainHeight(tx, tz));
 
-  useFrame(({ clock }) => {
-    if (starRef.current) {
-      starRef.current.rotation.y = clock.getElapsedTime() * 1.4;
-    }
-  });
-
-  const ornaments: Array<[number, number, number, string]> = [
-    [0.95, 1.1, 0.2, '#ef4444'],
-    [-0.85, 1.25, 0.45, '#fbbf24'],
-    [0.15, 1.4, -0.95, '#38bdf8'],
-    [0.6, 2.0, -0.55, '#ef4444'],
-    [-0.62, 2.1, -0.45, '#fde047'],
-    [0.2, 2.75, 0.55, '#f43f5e'],
-    [-0.35, 2.85, 0.42, '#22d3ee'],
-  ];
-
   return (
     <group position={[tx, ty, tz]}>
-      <mesh position={[0, 0.4, 0]} castShadow>
-        <cylinderGeometry args={[0.25, 0.32, 0.85, 8]} />
-        <meshStandardMaterial color="#5c3a21" />
-      </mesh>
-      <mesh position={[0, 1.35, 0]} castShadow>
-        <coneGeometry args={[1.45, 1.85, 9]} />
-        <meshStandardMaterial color="#166534" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 2.35, 0]} castShadow>
-        <coneGeometry args={[1.1, 1.55, 9]} />
-        <meshStandardMaterial color="#15803d" roughness={0.82} />
-      </mesh>
-      <mesh position={[0, 3.2, 0]} castShadow>
-        <coneGeometry args={[0.72, 1.2, 9]} />
-        <meshStandardMaterial color="#16a34a" roughness={0.8} />
-      </mesh>
-      {/* Glowing Golden Star */}
-      <mesh ref={starRef} position={[0, 3.98, 0]}>
-        <octahedronGeometry args={[0.32, 0]} />
-        <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={2.6} />
-      </mesh>
-      {/* Ornaments */}
-      {ornaments.map(([ox, oy, oz, col], i) => (
-        <mesh key={i} position={[ox, oy, oz]}>
-          <sphereGeometry args={[0.13, 8, 8]} />
-          <meshStandardMaterial color={col} emissive={col} emissiveIntensity={1.6} />
-        </mesh>
-      ))}
-      {/* Gift boxes beneath tree */}
-      <mesh position={[0.75, 0.22, 0.65]} castShadow>
-        <boxGeometry args={[0.45, 0.42, 0.45]} />
-        <meshStandardMaterial color="#dc2626" />
-      </mesh>
-      <mesh position={[-0.72, 0.18, 0.72]} castShadow>
-        <boxGeometry args={[0.38, 0.34, 0.38]} />
-        <meshStandardMaterial color="#eab308" />
-      </mesh>
+      <SafeGlbModel
+        url="/models/christmas_tree.glb"
+        scale={1.0}
+        position={[0, 0, 0]}
+        fallback={
+          <mesh position={[0, 1.8, 0]} castShadow>
+            <coneGeometry args={[1.3, 3.2, 9]} />
+            <meshStandardMaterial color="#15803d" />
+          </mesh>
+        }
+      />
       <pointLight color="#fde68a" intensity={4.0} distance={9} position={[0, 2.6, 0]} />
     </group>
   );
