@@ -335,11 +335,14 @@ function TerrainAgent({
     const walkCycle = Math.sin(t * 7.5 + seed);
 
     if (inWater) {
-      currentPos.current.y = WATER_LEVEL - 0.1 + Math.sin(t * 5 + seed) * 0.05;
+      currentPos.current.y = WATER_LEVEL - 0.1 + Math.sin(t * 5 + seed) * 0.08;
       rootRef.current.rotation.x = Math.PI / 2.2;
+      rootRef.current.rotation.z = Math.sin(t * 8 + seed) * 0.12;
     } else {
-      currentPos.current.y = getTerrainHeight(currentPos.current.x, currentPos.current.z) + Math.abs(walkCycle) * 0.04;
-      rootRef.current.rotation.x = 0;
+      // Lively bounce + gentle waddle sway so GLB characters visibly walk & work!
+      currentPos.current.y = getTerrainHeight(currentPos.current.x, currentPos.current.z) + Math.abs(walkCycle) * 0.12;
+      rootRef.current.rotation.x = agent.action === 'BUILD' ? Math.sin(t * 10 + seed) * 0.12 : 0;
+      rootRef.current.rotation.z = walkCycle * 0.08;
     }
 
     rootRef.current.position.copy(currentPos.current);
@@ -396,18 +399,25 @@ function TerrainAgent({
           <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} />
         </mesh>
       )}
-      {/* Real Sketchfab Villager GLB Character (with subtle tribe ground ring!) */}
-      <SafeGlbModel
-        url="/models/villager.glb"
-        scale={1.0}
-        position={[0, 0, 0]}
-        fallback={
-          <mesh position={[0, 0.55, 0]} castShadow>
-            <cylinderGeometry args={[0.16, 0.22, 0.9, 8]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-        }
-      />
+      {/* Gender-matched Sketchfab GLB character (Box3 auto-grounded & auto-scaled!) */}
+      {(() => {
+        const maleNames = ['테오', '에단', '도윤', '루카', '아르준', '카이', '노아', '리안', '시온', '카엘', '이안', '가온', '해솔'];
+        const isMale = maleNames.some((mn) => agent.name.includes(mn));
+        const modelUrl = isMale ? '/models/male_villager.glb' : '/models/villager.glb';
+        return (
+          <SafeGlbModel
+            url={modelUrl}
+            targetHeight={isMale ? 1.28 : 1.15}
+            position={[0, 0, 0]}
+            fallback={
+              <mesh position={[0, 0.55, 0]} castShadow>
+                <cylinderGeometry args={[0.16, 0.22, 0.9, 8]} />
+                <meshStandardMaterial color={color} />
+              </mesh>
+            }
+          />
+        );
+      })()}
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.28, 0.36, 16]} />
         <meshBasicMaterial color={color} side={THREE.DoubleSide} transparent opacity={0.75} />
@@ -550,11 +560,11 @@ function ShaitanAvatar({
       </mesh>
       <SafeGlbModel
         url="/models/shaitan.glb"
-        scale={1.0}
+        targetHeight={1.68}
         position={[0, 0, 0]}
         fallback={
-          <mesh position={[0, 0.56, 0]} castShadow>
-            <coneGeometry args={[0.34, 1.18, 10]} />
+          <mesh position={[0, 0.72, 0]} castShadow>
+            <coneGeometry args={[0.38, 1.4, 10]} />
             <meshStandardMaterial color="#0b0914" emissive="#4c0519" emissiveIntensity={0.65} />
           </mesh>
         }
