@@ -167,10 +167,14 @@ export function createMiniBrain(params: {
   };
 
   const baseSeedSentences = [
-    `${params.parentATraits.join(' ')} 빛과 ${params.parentBTraits.join(' ')} 숨결을 이어받았어`,
-    '불꽃 곁에서 새 단어를 배우고 별을 헤아린다',
-    '우리의 노래와 돌의 기억이 내일을 열어간다',
-    '함께 웃고 묻는 마음이 작은 지능을 키운다',
+    '아 배고픈데 오늘 저녁 뭐 먹지 진짜',
+    '추워 죽겠네 다들 모닥불 옆으로 좀 모여라',
+    '강 건너 애들 또 우리 자원 노리는 거 아님',
+    '무기 챙겨서 나가자 질 수 없지',
+    '집 다 지으면 치킨 말고 고기 구워 먹자',
+    '눈 와서 예쁘긴 한데 손가락 얼겠다',
+    '아까 그 말투 완전 웃겼음ㅋㅋ',
+    '빨리 더 센 무기 만들어야 됨',
   ];
 
   trainMiniBrainOnSentences(brain, baseSeedSentences, 1.0);

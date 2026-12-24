@@ -42,6 +42,7 @@ export function LiveChatWindow({
     if (
       ev.type === 'DISASTER' ||
       ev.type === 'SHAITAN' ||
+      ev.type === 'WAR' ||
       ev.type === 'WEDDING' ||
       ev.type === 'BIRTH_MINI_MODEL' ||
       ev.type === 'ERA_UP' ||
@@ -52,9 +53,16 @@ export function LiveChatWindow({
       const isGod = ev.type === 'DISASTER' || ev.type === 'SHAITAN';
       bubbles.push({
         id: `ev_${ev.id}`,
-        speaker: ev.type === 'SHAITAN' ? '샤이탄 (나)' : ev.type === 'DISASTER' ? '하늘의 권능 (나)' : '알림',
-        avatarText: ev.type === 'SHAITAN' ? '🕳' : '⚡',
-        color: isGod ? '#fee500' : '#475569',
+        speaker:
+          ev.type === 'SHAITAN'
+            ? '샤이탄 (나)'
+            : ev.type === 'DISASTER'
+              ? '하늘의 권능 (나)'
+              : ev.type === 'WAR'
+                ? '⚔️ 전쟁 속보'
+                : '알림',
+        avatarText: ev.type === 'SHAITAN' ? '🕳' : ev.type === 'WAR' ? '⚔️' : '⚡',
+        color: isGod ? '#fee500' : ev.type === 'WAR' ? '#ef4444' : '#475569',
         text: ev.message,
         side: isGod ? 'right' : 'center',
         tick: ev.tick,

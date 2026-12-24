@@ -352,31 +352,48 @@ export function pickFocusGroup(world: WorldSnapshot): {
 
 const LOCAL_POEMS = [
   {
-    kind: 'poem' as const,
-    title: '부싯돌의 첫 노래',
-    content: '차가운 돌이 서로를 안으면 / 밤하늘의 작은 별이 떨어진다 / 떨리는 손끝으로 붉은 빛을 품어 / 우리는 긴 어둠을 건넌다.',
-  },
-  {
-    kind: 'song' as const,
-    title: '강가의 리듬',
-    content: '흐르는 물소리 두 번, 모닥불 탁탁 한 번 / 내일의 발자국을 노래로 엮어 / 아직 태어나지 않은 아이에게 들려주자.',
-  },
-  {
-    kind: 'invention' as const,
-    title: '개량형 쐐기 석기 도안',
-    content: '납작한 흑요석 가장자리를 45도 각도로 두 번 쳐내면 절삭력이 좋아지고 나무 자루에 가죽 끈으로 묶어 오래 쓸 수 있다.',
+    kind: 'board' as const,
+    title: '오늘 저녁 메뉴 투표 좀',
+    content: '1. 강가 물고기 구이  2. 구운 고기  3. 그냥 굶기 — 빨리 찍어라 배고파 죽겠음',
   },
   {
     kind: 'board' as const,
-    title: '오늘의 건축 의논',
-    content: '강바람이 불기 전에 지붕을 덧대고 기둥을 깊이 박아야 해. 모두 돌과 통나무를 모아보자!',
+    title: '강 건너 애들 좀 수상한데?',
+    content: '아까 다리 쪽에서 쟤네 무기 갈고 있더라ㅋㅋ 우리도 대비해야 되는 거 아님?',
+  },
+  {
+    kind: 'invention' as const,
+    title: '더 잘 깨지는 돌도끼 만드는 법',
+    content: '흑요석 끝만 살짝 각도 줘서 묶으면 훨씬 잘 잘림. 전쟁 나기 전에 하나씩 챙겨둬',
+  },
+  {
+    kind: 'board' as const,
+    title: '아 오늘 진짜 춥다',
+    content: '손 시려서 망치질도 안 되네. 모닥불 옆자리 맡은 사람 좀 비켜봐라',
   },
   {
     kind: 'law' as const,
-    title: '함께 짓고 나누는 약속',
-    content: '누구든 첫 기둥을 세운 사람은 가장 따뜻한 자리를 맡고, 수확한 열매와 도구는 부족 모두에게 고루 나눈다.',
+    title: '우리 동네 국룰 정리',
+    content: '밥은 같이 먹고, 쳐들어오면 같이 싸우고, 몰래 훔쳐 먹는 놈은 강물에 던짐',
   },
 ];
+
+export function getWeaponForEra(era: EraId): { name: string; power: number; emoji: string } {
+  switch (era) {
+    case 0:
+      return { name: '돌도끼·나무몽둥이', power: 10, emoji: '🪨' };
+    case 1:
+      return { name: '간석기 창', power: 18, emoji: '🪓' };
+    case 2:
+      return { name: '청동검·방패', power: 30, emoji: '🗡️' };
+    case 3:
+      return { name: '강철 장창·활', power: 46, emoji: '⚔️' };
+    case 4:
+      return { name: '소총·대포', power: 70, emoji: '🔫' };
+    case 5:
+      return { name: '플라즈마 레이저·드론', power: 100, emoji: '🚀' };
+  }
+}
 
 export function buildLocalFallbackDecision(
   world: WorldSnapshot,
@@ -1186,7 +1203,79 @@ export function applyTickDecision(
     );
   }
 
-  // 6. Update settlement tiers & inter-city roads
+  // 6. Occasional Tribal Skirmish / War with Era-evolving Weapons!
+  if (world.tick >= 3 && world.tick % 4 === 0 && world.settlements.length >= 2) {
+    const idxA = world.tick % world.settlements.length;
+    const idxB = (idxA + 1) % world.settlements.length;
+    const attSettle = world.settlements[idxA];
+    const defSettle = world.settlements[idxB];
+    const attacker = world.agents.find((a) => a.tribeId === attSettle.tribeId && a.alive !== false);
+    const defender = world.agents.find((a) => a.tribeId === defSettle.tribeId && a.alive !== false);
+
+    if (attacker && defender) {
+      const weapon = getWeaponForEra(world.era);
+      attacker.speech = `야 ${defender.name}! ${weapon.emoji} ${weapon.name} 들고 간다 덤벼라!`;
+      attacker.emotion = 'determined';
+      defender.speech = `미친 쟤네 ${weapon.name} 들고 쳐들어옴!! 다들 막아!`;
+      defender.emotion = 'anxious';
+
+      // Damage a random enemy building
+      const targetB = world.buildings.find(
+        (b) => b.settlementId === defSettle.id && b.status !== 'DESTROYED'
+      );
+      let battleOutcome = `${attSettle.name} vs ${defSettle.name} 소규모 교전 발생!`;
+      if (targetB) {
+        targetB.hp = Math.max(0, targetB.hp - Math.min(60, weapon.power + 15));
+        if (targetB.hp <= 0) {
+          targetB.status = 'DESTROYED';
+          targetB.progress = 0;
+          battleOutcome = `${weapon.emoji} [전쟁] ${attacker.name}(${attSettle.name})가 ${weapon.name}(으)로 '${targetB.name}'을(를) 박살냈습니다!`;
+          world.buildingLogs.push({
+            id: makeId('blog_war', world.tick, seqRef.n++),
+            tick: world.tick,
+            year: world.year,
+            buildingId: targetB.id,
+            buildingType: targetB.type,
+            buildingName: targetB.name,
+            settlementName: defSettle.name,
+            action: 'DESTROYED',
+            builders: [attacker.name],
+            reason: `${attSettle.name}의 ${weapon.name} 기습 공격으로 파괴됨`,
+            progress: 0,
+          });
+        } else {
+          battleOutcome = `${weapon.emoji} [전쟁] ${attacker.name}(${attSettle.name})가 ${weapon.name}(으)로 ${defSettle.name}의 '${targetB.name}'을(를) 공격! (HP ${targetB.hp}%)`;
+        }
+      }
+
+      // Trigger visual clash flash at the defender camp
+      world.disasters.push({
+        id: `war_${Date.now()}`,
+        type: 'earthquake',
+        x: defSettle.localX,
+        z: defSettle.localZ,
+        radius: 3.4,
+        createdAt: Date.now(),
+        durationMs: 2200,
+        destroyedCount: targetB && targetB.status === 'DESTROYED' ? 1 : 0,
+        summary: battleOutcome,
+      });
+
+      // Small chance of combat casualty if defender stamina is very low
+      defender.energy = Math.max(0, defender.energy - (12 + Math.floor(weapon.power / 8)));
+      if (defender.energy <= 0 && defender.alive !== false) {
+        defender.alive = false;
+        defender.causeOfDeath = `${attacker.name}와의 전쟁 중 전사 (${weapon.name})`;
+        defender.deathTick = world.tick;
+        world.deathsCount = (world.deathsCount ?? 0) + 1;
+        pushEvent('DEATH', `🪦 ${defender.name}이(가) ${attSettle.name}의 ${weapon.name} 공격으로 전사했습니다.`, [defender.id], 'system');
+      }
+
+      pushEvent('WAR', battleOutcome, [attacker.id, defender.id], 'system');
+    }
+  }
+
+  // 7. Update settlement tiers & inter-city roads
   updateSettlementsAndRoads(world);
 
   // Compact logs
