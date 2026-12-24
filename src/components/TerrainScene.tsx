@@ -11,6 +11,7 @@ import {
   isWaterAtLocal,
 } from '@shared/terrain';
 import { TRIBE_INFO } from '@shared/geo';
+import { getSeoulEventInfo } from '@shared/calendar';
 import type {
   AgentState,
   BuildingState,
@@ -288,12 +289,14 @@ function NatureProps({ settlements }: { settlements: SettlementState[] }) {
   );
 }
 
-/** Stylized RPG Villager Character with hair, tunic belt, cloak, tool, walking/swimming animation & tombstone */
+/** Stylized RPG Villager Character with ERA-EVOLVING TOOLS, hair, belt, walking/swimming & tombstone */
 function TerrainAgent({
+  era,
   agent,
   selected,
   onSelect,
 }: {
+  era: EraId;
   agent: AgentState;
   selected: boolean;
   onSelect: () => void;
@@ -420,23 +423,61 @@ function TerrainAgent({
         <cylinderGeometry args={[0.18, 0.18, 0.07, 8]} />
         <meshStandardMaterial color="#451a03" />
       </mesh>
-      {/* Right arm + tiny hammer when building */}
+      {/* Right arm + ERA-EVOLVING TOOL (Paleolithic club → Neolithic hoe → Bronze blade → Industrial wrench → AI tablet) */}
       <group ref={rightArmRef} position={[0.21, 0.56, 0]}>
         <mesh position={[0, -0.1, 0]}>
           <boxGeometry args={[0.08, 0.26, 0.08]} />
           <meshStandardMaterial color="#f5d0b5" />
         </mesh>
-        {agent.action === 'BUILD' && (
+        {era === 0 && (
           <group position={[0, -0.22, 0.14]} rotation={[0.5, 0, 0]}>
             <mesh>
-              <cylinderGeometry args={[0.02, 0.02, 0.28, 5]} />
-              <meshStandardMaterial color="#78350f" />
+              <cylinderGeometry args={[0.025, 0.04, 0.34, 5]} />
+              <meshStandardMaterial color="#6b4423" />
             </mesh>
             <mesh position={[0, 0.14, 0]}>
-              <boxGeometry args={[0.08, 0.08, 0.14]} />
-              <meshStandardMaterial color="#94a3b8" metalness={0.6} />
+              <dodecahedronGeometry args={[0.065, 0]} />
+              <meshStandardMaterial color="#78716c" />
             </mesh>
           </group>
+        )}
+        {era === 1 && (
+          <group position={[0, -0.22, 0.16]} rotation={[0.45, 0, 0]}>
+            <mesh>
+              <cylinderGeometry args={[0.02, 0.02, 0.42, 5]} />
+              <meshStandardMaterial color="#78350f" />
+            </mesh>
+            <mesh position={[0, 0.19, 0.06]}>
+              <boxGeometry args={[0.04, 0.06, 0.16]} />
+              <meshStandardMaterial color="#cbd5e1" roughness={0.4} />
+            </mesh>
+          </group>
+        )}
+        {(era === 2 || era === 3) && (
+          <group position={[0, -0.22, 0.16]} rotation={[0.35, 0, 0]}>
+            <mesh>
+              <boxGeometry args={[0.035, 0.42, 0.06]} />
+              <meshStandardMaterial color={era === 2 ? '#d97706' : '#e2e8f0'} metalness={0.75} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, -0.14, 0]}>
+              <boxGeometry args={[0.14, 0.03, 0.04]} />
+              <meshStandardMaterial color="#78350f" />
+            </mesh>
+          </group>
+        )}
+        {era === 4 && (
+          <group position={[0, -0.22, 0.15]} rotation={[0.5, 0, 0]}>
+            <mesh>
+              <boxGeometry args={[0.05, 0.3, 0.04]} />
+              <meshStandardMaterial color="#eab308" metalness={0.7} roughness={0.3} />
+            </mesh>
+          </group>
+        )}
+        {era >= 5 && (
+          <mesh position={[0, -0.16, 0.18]} rotation={[-0.6, 0, 0]}>
+            <boxGeometry args={[0.16, 0.2, 0.02]} />
+            <meshStandardMaterial color="#06b6d4" emissive="#22d3ee" emissiveIntensity={1.6} />
+          </mesh>
         )}
       </group>
       {/* Head + Hair Cap */}
@@ -623,7 +664,75 @@ function DisasterVfx({ disaster }: { disaster: DisasterEvent }) {
   );
 }
 
+/** Festive Seoul-Date Christmas Tree placed on dry plaza land during Dec 23–26 */
+function ChristmasTree() {
+  const starRef = useRef<THREE.Mesh>(null);
+  const tx = -9.5;
+  const tz = 0.0;
+  const ty = Math.max(WATER_LEVEL + 0.3, getTerrainHeight(tx, tz));
+
+  useFrame(({ clock }) => {
+    if (starRef.current) {
+      starRef.current.rotation.y = clock.getElapsedTime() * 1.4;
+    }
+  });
+
+  const ornaments: Array<[number, number, number, string]> = [
+    [0.95, 1.1, 0.2, '#ef4444'],
+    [-0.85, 1.25, 0.45, '#fbbf24'],
+    [0.15, 1.4, -0.95, '#38bdf8'],
+    [0.6, 2.0, -0.55, '#ef4444'],
+    [-0.62, 2.1, -0.45, '#fde047'],
+    [0.2, 2.75, 0.55, '#f43f5e'],
+    [-0.35, 2.85, 0.42, '#22d3ee'],
+  ];
+
+  return (
+    <group position={[tx, ty, tz]}>
+      <mesh position={[0, 0.4, 0]} castShadow>
+        <cylinderGeometry args={[0.25, 0.32, 0.85, 8]} />
+        <meshStandardMaterial color="#5c3a21" />
+      </mesh>
+      <mesh position={[0, 1.35, 0]} castShadow>
+        <coneGeometry args={[1.45, 1.85, 9]} />
+        <meshStandardMaterial color="#166534" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 2.35, 0]} castShadow>
+        <coneGeometry args={[1.1, 1.55, 9]} />
+        <meshStandardMaterial color="#15803d" roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 3.2, 0]} castShadow>
+        <coneGeometry args={[0.72, 1.2, 9]} />
+        <meshStandardMaterial color="#16a34a" roughness={0.8} />
+      </mesh>
+      {/* Glowing Golden Star */}
+      <mesh ref={starRef} position={[0, 3.98, 0]}>
+        <octahedronGeometry args={[0.32, 0]} />
+        <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={2.6} />
+      </mesh>
+      {/* Ornaments */}
+      {ornaments.map(([ox, oy, oz, col], i) => (
+        <mesh key={i} position={[ox, oy, oz]}>
+          <sphereGeometry args={[0.13, 8, 8]} />
+          <meshStandardMaterial color={col} emissive={col} emissiveIntensity={1.6} />
+        </mesh>
+      ))}
+      {/* Gift boxes beneath tree */}
+      <mesh position={[0.75, 0.22, 0.65]} castShadow>
+        <boxGeometry args={[0.45, 0.42, 0.45]} />
+        <meshStandardMaterial color="#dc2626" />
+      </mesh>
+      <mesh position={[-0.72, 0.18, 0.72]} castShadow>
+        <boxGeometry args={[0.38, 0.34, 0.38]} />
+        <meshStandardMaterial color="#eab308" />
+      </mesh>
+      <pointLight color="#fde68a" intensity={4.0} distance={9} position={[0, 2.6, 0]} />
+    </group>
+  );
+}
+
 export function TerrainScene({
+  era,
   weather,
   agents,
   settlements,
@@ -681,10 +790,12 @@ export function TerrainScene({
     onCastDisaster(armedDisaster, e.point.x, e.point.z);
   };
 
+  const seoulInfo = useMemo(() => getSeoulEventInfo(), []);
+  const effectiveWeather: WeatherType = seoulInfo.suggestedWeather ?? weather;
   const lockTarget = lockTargetId ? agents.find((a) => a.id === lockTargetId) : null;
   const fogColor =
-    weather === 'storm' ? '#334155' : weather === 'rain' ? '#6d8aa6' : weather === 'snow' ? '#d4e4f2' : '#c4ddf0';
-  const sunIntensity = weather === 'storm' ? 0.95 : weather === 'rain' || weather === 'cloudy' ? 1.45 : 2.4;
+    effectiveWeather === 'storm' ? '#334155' : effectiveWeather === 'rain' ? '#6d8aa6' : effectiveWeather === 'snow' ? '#d4e4f2' : '#c4ddf0';
+  const sunIntensity = effectiveWeather === 'storm' ? 0.95 : effectiveWeather === 'rain' || effectiveWeather === 'cloudy' ? 1.45 : 2.4;
 
   return (
     <>
@@ -695,9 +806,9 @@ export function TerrainScene({
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} />
       </mesh>
 
-      <WeatherParticles weather={weather} />
+      <WeatherParticles weather={effectiveWeather} />
 
-      <ambientLight intensity={weather === 'storm' ? 0.35 : 0.65} color="#e0f2fe" />
+      <ambientLight intensity={effectiveWeather === 'storm' ? 0.35 : 0.65} color="#e0f2fe" />
       <hemisphereLight args={['#bae6fd', '#4d6b34', 0.72]} />
       <directionalLight
         ref={sunRef}
@@ -722,6 +833,7 @@ export function TerrainScene({
       <AnimatedRiverWater stormy={weather === 'storm' || weather === 'rain'} />
 
       <NatureProps settlements={settlements} />
+      {seoulInfo.holidayId === 'christmas' && <ChristmasTree />}
       <HighCraftRoads routes={tradeRoutes} textures={craftTextures} />
 
       {buildings.map((b) => (
@@ -755,6 +867,7 @@ export function TerrainScene({
       {agents.map((a) => (
         <TerrainAgent
           key={a.id}
+          era={era}
           agent={a}
           selected={a.id === selectedAgentId}
           onSelect={() => onSelectAgent(a.id)}

@@ -1,162 +1,168 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, Users } from 'lucide-react';
 import type { AgentState, WorldEventLog } from '@shared/types';
 import { TRIBE_INFO } from '@shared/geo';
+import { soundEngine } from '../utils/soundEngine';
 
 interface LiveChatWindowProps {
   agents: AgentState[];
   events: WorldEventLog[];
   onSelectAgent: (id: string) => void;
+  holidayBanner?: string | null;
 }
 
-interface ChatEntry {
+interface ChatBubble {
   id: string;
   speaker: string;
+  avatarText: string;
   speakerId?: string;
   color: string;
-  badge: string;
   text: string;
-  subtext?: string;
+  side: 'left' | 'right' | 'center';
   tick: number;
+  timeLabel: string;
 }
 
-const ACTION_BADGE: Record<string, string> = {
-  BUILD: '🔨 건축',
-  EXPAND_CITY: '🏙 확장',
-  GATHER: '🌾 채집',
-  CREATE: '🎨 창작',
-  SOCIALIZE: '💬 대화',
-  EXPLORE: '🧭 탐험',
-  RESEARCH: '🔬 연구',
-  TEACH: '📚 교육',
-  REST: '💤 휴식',
-  CELEBRATE: '🎉 축제',
-};
-
-export function LiveChatWindow({ agents, events, onSelectAgent }: LiveChatWindowProps) {
+/**
+ * KakaoTalk Open-Chatroom style live AI conversation feed.
+ */
+export function LiveChatWindow({
+  agents,
+  events,
+  onSelectAgent,
+  holidayBanner,
+}: LiveChatWindowProps) {
   const [minimized, setMinimized] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const prevCountRef = useRef(0);
 
-  // Merge recent agent speeches + key events into a live conversational feed
-  const entries: ChatEntry[] = [];
+  const bubbles: ChatBubble[] = [];
 
-  for (const ev of events.slice(-14)) {
+  for (const ev of events.slice(-16)) {
     if (
       ev.type === 'DISASTER' ||
       ev.type === 'SHAITAN' ||
       ev.type === 'WEDDING' ||
       ev.type === 'BIRTH_MINI_MODEL' ||
       ev.type === 'ERA_UP' ||
-      ev.type === 'BUILD' ||
       ev.type === 'DEATH' ||
-      ev.type === 'WEATHER'
+      ev.type === 'WEATHER' ||
+      ev.type === 'BUILD'
     ) {
-      entries.push({
+      const isGod = ev.type === 'DISASTER' || ev.type === 'SHAITAN';
+      bubbles.push({
         id: `ev_${ev.id}`,
-        speaker:
-          ev.type === 'DISASTER'
-            ? '⚡ 신의 권능'
-            : ev.type === 'SHAITAN'
-              ? '🕳 샤이탄'
-              : ev.type === 'DEATH'
-                ? '🪦 사망 기록'
-                : ev.type === 'WEATHER'
-                  ? '🌦 날씨'
-                  : ev.type === 'WEDDING'
-                    ? '💍 결혼식'
-                    : ev.type === 'BIRTH_MINI_MODEL'
-                      ? '🧬 탄생'
-                      : '📢 월드',
-        color:
-          ev.type === 'DEATH'
-            ? '#f87171'
-            : ev.type === 'DISASTER'
-              ? '#fb923c'
-              : ev.type === 'SHAITAN'
-                ? '#fb7185'
-                : ev.type === 'WEATHER'
-                  ? '#7dd3fc'
-                  : ev.type === 'BIRTH_MINI_MODEL'
-                    ? '#22d3ee'
-                    : '#fcd34d',
-        badge: `#${ev.tick}`,
+        speaker: ev.type === 'SHAITAN' ? '샤이탄 (나)' : ev.type === 'DISASTER' ? '하늘의 권능 (나)' : '알림',
+        avatarText: ev.type === 'SHAITAN' ? '🕳' : '⚡',
+        color: isGod ? '#fee500' : '#475569',
         text: ev.message,
+        side: isGod ? 'right' : 'center',
         tick: ev.tick,
+        timeLabel: `#${ev.tick}`,
       });
     }
   }
 
   for (const a of agents) {
-    if (!a.speech) continue;
-    const tribeColor = a.isChildModel ? '#22d3ee' : TRIBE_INFO[a.tribeId]?.color ?? '#38bdf8';
-    entries.push({
+    if (!a.speech || a.alive === false) continue;
+    const tribeColor = a.isChildModel ? '#06b6d4' : TRIBE_INFO[a.tribeId]?.color ?? '#3b82f6';
+    bubbles.push({
       id: `ag_${a.id}_${a.speechUpdatedTick}`,
-      speaker: a.isChildModel ? `🧬 ${a.name}` : a.name,
+      speaker: a.isChildModel ? `${a.name} (자식AI)` : a.name,
+      avatarText: a.name.slice(0, 1),
       speakerId: a.id,
       color: tribeColor,
-      badge: ACTION_BADGE[a.action] ?? a.action,
       text: a.speech,
-      subtext: a.thought,
+      side: 'left',
       tick: a.speechUpdatedTick,
+      timeLabel: `#${a.speechUpdatedTick}`,
     });
   }
 
-  entries.sort((a, b) => a.tick - b.tick);
-  const visibleEntries = entries.slice(-26);
+  bubbles.sort((a, b) => a.tick - b.tick);
+  const visible = bubbles.slice(-28);
 
   useEffect(() => {
+    if (visible.length > prevCountRef.current && prevCountRef.current > 0) {
+      soundEngine.playChatPop();
+    }
+    prevCountRef.current = visible.length;
     if (scrollRef.current && !minimized) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [visibleEntries.length, minimized]);
+  }, [visible.length, minimized]);
 
   return (
     <div
-      className="glass-panel"
       style={{
         position: 'fixed',
         left: 16,
         bottom: 148,
-        width: 'min(365px, calc(100vw - 32px))',
+        width: 'min(360px, calc(100vw - 32px))',
         zIndex: 18,
-        borderRadius: 15,
+        borderRadius: 16,
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
-        maxHeight: minimized ? 40 : 250,
+        maxHeight: minimized ? 42 : 300,
+        background: '#b2c7d9', // Classic KakaoTalk Open Chatroom sky-slate background!
+        boxShadow: '0 14px 36px rgba(0,0,0,0.45)',
+        border: '1px solid rgba(15,23,42,0.22)',
         transition: 'max-height 0.2s ease',
       }}
     >
-      {/* Header */}
+      {/* KakaoTalk Open Chat Header */}
       <div
         onClick={() => setMinimized((v) => !v)}
         style={{
-          padding: '8px 12px',
+          padding: '9px 12px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           cursor: 'pointer',
-          borderBottom: minimized ? 'none' : '1px solid rgba(148,163,184,0.16)',
-          background: 'rgba(15, 23, 42, 0.55)',
+          background: '#a3b8cc',
+          borderBottom: minimized ? 'none' : '1px solid rgba(15,23,42,0.1)',
+          color: '#1e293b',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: '#f8fafc' }}>
-          <MessageCircle size={13} color="#38bdf8" />
-          실시간 AI 채팅 · 행동 로그
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700 }}>
+          <span>💬 여명강 오픈채팅방</span>
           <span
             style={{
-              width: 7,
-              height: 7,
-              borderRadius: 999,
-              background: '#34d399',
-              boxShadow: '0 0 8px #34d399',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 11,
+              color: '#475569',
+              fontWeight: 500,
             }}
-          />
+          >
+            <Users size={11} /> {agents.filter((a) => a.alive !== false).length}
+          </span>
         </div>
-        {minimized ? <ChevronUp size={14} color="#94a3b8" /> : <ChevronDown size={14} color="#94a3b8" />}
+        {minimized ? <ChevronUp size={15} color="#334155" /> : <ChevronDown size={15} color="#334155" />}
       </div>
 
-      {/* Chat Messages */}
+      {/* Holiday Announcement Notice Bar */}
+      {!minimized && holidayBanner && (
+        <div
+          style={{
+            margin: '6px 8px 0 8px',
+            padding: '5px 9px',
+            borderRadius: 8,
+            background: 'rgba(255,255,255,0.85)',
+            color: '#0f172a',
+            fontSize: 10.5,
+            fontWeight: 600,
+            textAlign: 'center',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+          }}
+        >
+          {holidayBanner}
+        </div>
+      )}
+
+      {/* Message Feed */}
       {!minimized && (
         <div
           ref={scrollRef}
@@ -166,34 +172,102 @@ export function LiveChatWindow({ agents, events, onSelectAgent }: LiveChatWindow
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
-            gap: 6,
+            gap: 8,
             fontSize: 11.5,
           }}
         >
-          {visibleEntries.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => item.speakerId && onSelectAgent(item.speakerId)}
-              style={{
-                padding: '5px 8px',
-                borderRadius: 9,
-                background: item.speakerId ? 'rgba(15, 23, 42, 0.58)' : 'rgba(30, 41, 59, 0.45)',
-                borderLeft: `2.5px solid ${item.color}`,
-                cursor: item.speakerId ? 'pointer' : 'default',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <span style={{ fontWeight: 700, color: item.color, fontSize: 11 }}>{item.speaker}</span>
-                <span style={{ fontSize: 9.5, color: '#94a3b8' }}>{item.badge}</span>
-              </div>
-              <div style={{ color: '#f1f5f9', lineHeight: 1.38, marginTop: 2 }}>{item.text}</div>
-              {item.subtext && (
-                <div style={{ color: '#64748b', fontSize: 9.5, marginTop: 1 }}>
-                  속마음: {item.subtext}
+          {visible.map((b) => {
+            if (b.side === 'center') {
+              return (
+                <div
+                  key={b.id}
+                  style={{
+                    alignSelf: 'center',
+                    maxWidth: '92%',
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(15, 23, 42, 0.24)',
+                    color: '#f8fafc',
+                    fontSize: 10,
+                    textAlign: 'center',
+                  }}
+                >
+                  {b.text}
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            }
+
+            if (b.side === 'right') {
+              return (
+                <div key={b.id} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: 4 }}>
+                  <span style={{ fontSize: 9, color: '#475569' }}>{b.timeLabel}</span>
+                  <div
+                    style={{
+                      maxWidth: '78%',
+                      padding: '6px 10px',
+                      borderRadius: '12px 2px 12px 12px',
+                      background: '#fee500', // Classic KakaoTalk yellow bubble!
+                      color: '#191919',
+                      fontSize: 11.5,
+                      lineHeight: 1.38,
+                      boxShadow: '0 1px 2px rgba(0,0,0,0.12)',
+                    }}
+                  >
+                    {b.text}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={b.id}
+                onClick={() => b.speakerId && onSelectAgent(b.speakerId)}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: 7, cursor: b.speakerId ? 'pointer' : 'default' }}
+              >
+                {/* Circular Kakao-style Avatar */}
+                <div
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 11,
+                    background: b.color,
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 700,
+                    fontSize: 11.5,
+                    flexShrink: 0,
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                  }}
+                >
+                  {b.avatarText}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 10, color: '#334155', fontWeight: 600, marginBottom: 2 }}>
+                    {b.speaker}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+                    <div
+                      style={{
+                        maxWidth: '88%',
+                        padding: '6px 10px',
+                        borderRadius: '2px 12px 12px 12px',
+                        background: '#ffffff',
+                        color: '#191919',
+                        lineHeight: 1.38,
+                        boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
+                      }}
+                    >
+                      {b.text}
+                    </div>
+                    <span style={{ fontSize: 9, color: '#475569', flexShrink: 0 }}>{b.timeLabel}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

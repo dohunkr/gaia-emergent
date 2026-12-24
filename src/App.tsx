@@ -15,6 +15,8 @@ import { MiniModelsLab } from './components/MiniModelsLab';
 import { ApiStatusPanel } from './components/ApiStatusPanel';
 import { GodPowersBar } from './components/GodPowersBar';
 import { LiveChatWindow } from './components/LiveChatWindow';
+import { getSeoulEventInfo } from '@shared/calendar';
+import { soundEngine } from './utils/soundEngine';
 
 type DashboardTab = 'chronicle' | 'buildings' | 'creations' | 'agents' | 'models' | 'api';
 
@@ -53,8 +55,20 @@ export default function App() {
     }, 3600);
   }, []);
 
+  const seoulInfo = useMemo(() => getSeoulEventInfo(), []);
+  const [muted, setMuted] = useState(false);
+
+  const handleToggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      soundEngine.setMuted(next);
+      return next;
+    });
+  }, []);
+
   const handleCastDisaster = useCallback(
     async (type: DisasterType, x: number, z: number) => {
+      soundEngine.playDisasterBoom();
       try {
         const res = await fetch('/api/god/disaster', {
           method: 'POST',
@@ -286,12 +300,24 @@ export default function App() {
         </div>
       )}
 
-      {/* Always-visible Live AI Chat & Action Log */}
+      {/* Always-visible KakaoTalk Open Chatroom */}
       <LiveChatWindow
         agents={world.agents}
         events={world.events}
         onSelectAgent={handleSelectAgent}
+        holidayBanner={seoulInfo.greetingBanner}
       />
+
+      {/* Mute/Unmute Sound Button */}
+      <button
+        type="button"
+        className="hud-btn"
+        onClick={handleToggleMute}
+        title="효과음 켜기/끄기"
+        style={{ position: 'fixed', left: 16, top: 76, zIndex: 20, fontSize: 11.5 }}
+      >
+        {muted ? '🔇 음소거' : '🔊 사운드 ON'} {seoulInfo.emoji ? `· ${seoulInfo.holidayName}` : ''}
+      </button>
 
       {/* WorldBox Natural Disasters + Shaitan Incarnation Toolbar */}
       <GodPowersBar

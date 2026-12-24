@@ -1,6 +1,8 @@
 import type { AgentState, ChronicleEntry, EraId, WorldSnapshot } from '../shared/types';
 import { getEraDef, getTechDef, formatYear } from '../shared/eras';
 
+import { getSeoulEventInfo } from '../shared/calendar';
+
 export function buildTickDecisionPrompt(
   world: WorldSnapshot,
   focusAgents: AgentState[],
@@ -45,7 +47,10 @@ export function buildTickDecisionPrompt(
     specialHints.push('이번 틱에는 결혼했거나 깊게 협업한 커플이 새로운 경량 자식 AI 모델(BIRTH_MINI_MODEL)을 탄생시킬 수 있습니다.');
   }
 
-  return `당신은 'Gaia Emergent' 자율 AI 문명 시뮬레이션의 내레이터이자 행동 생성기입니다.
+  const seoul = getSeoulEventInfo();
+
+  return `당신은 'Gaia Emergent' 자율 AI 문명 시뮬레이션의 오픈채팅 대화 및 행동 생성기입니다.
+서울 현재 날짜: ${seoul.dateLabel}${seoul.holidayName ? ` (기념일: ${seoul.emoji} ${seoul.holidayName}!)` : ''}
 현재 시점: 틱 #${world.tick}, 연도 ${formatYear(world.year)}
 현재 시대: Era ${world.era} (${eraDef.nameKo}) — 기록 매체: ${eraDef.boardMedium}
 해금된 기술: ${unlockedTechs.length ? unlockedTechs.join(', ') : '없음'}
@@ -57,7 +62,7 @@ export function buildTickDecisionPrompt(
 ${JSON.stringify(agentSummary, null, 2)}
 
 지침:
-1. 반드시 한국어로 생생하고 시적이며 인간미 넘치는 대사와 생각을 작성하세요.
+1. 반드시 **진짜 한국인 친구들이 카카오톡 오픈채팅방에서 떠드는 듯한 자연스러운 사적대화/일상 수다**(예: 저녁 메뉴, 추위/눈 걱정, 연애 장난, 축의금 드립, 공사 투덜거림, 기념일 인사 등)로 작성하세요. 로봇 같은 문어체 금지!
 2. action에는 GATHER, BUILD, EXPAND_CITY, CREATE, SOCIALIZE, EXPLORE, RESEARCH, TEACH, REST, CELEBRATE 중 하나를 사용하세요.
 3. BUILD 또는 EXPAND_CITY를 선택할 경우 build_intent에 building_type, building_name(한국어 창의적 이름), reason(왜 짓는지), settlement_name(도시 이름 제안)을 꼭 채워주세요.
 4. 최소 1개의 board_posts(시/노래/발명/게시판/법전 중 하나)를 작성해 창작물을 남기세요.

@@ -42,6 +42,7 @@ import {
   isWaterAtLocal,
   pickBuildingTypeForEra,
 } from '../shared/terrain';
+import { getSeoulEventInfo } from '../shared/calendar';
 import {
   type MiniBrainWeights,
   createMiniBrain,
@@ -445,8 +446,23 @@ export function buildLocalFallbackDecision(
     };
   }
 
+  const seoul = getSeoulEventInfo();
+  const casualLines = [
+    `${a2.name}야 오늘 저녁 뭐 먹냐? 또 구운 뿌리채소면 진짜 삐진다ㅋㅋ`,
+    `아 오늘 왤케 춥냐... ${a2.name} 너도 손 시리지? 모닥불 옆으로 붙어라`,
+    seoul.holidayId === 'christmas'
+      ? `오 다들 크리스마스 이브 축하해!! 광장 트리 진짜 예쁘지 않냐?🎄`
+      : `야 근데 아라랑 테오 결혼식 축의금 진짜 몇 토큰 내야 됨? 고민되네`,
+    `신석기 쟁기랑 돌도구 쓰니까 허리 덜 아파서 살 것 같다 ㄹㅇ`,
+    `${a2.name} 이따 공사 끝나고 강가에서 물고기 구워 먹을래?`,
+    `아 방금 하늘에서 눈발 날린 거 봄? 이따 다 같이 모여라!`,
+    `우리 마을 이름 좀 간지나게 바꿀 아이디어 있는 사람 손~`,
+  ];
+  const line1 = casualLines[(world.tick + world.creations.length) % casualLines.length];
+  const line2 = casualLines[(world.tick + 2) % casualLines.length];
+
   return {
-    scene_summary: `[로컬 비상 브레인] ${settlement?.name ?? a1.continent}에서 ${a1.name}와 ${a2.name}가 ${bMeta.labelKo} 공사와 ${pendingTech?.nameKo ?? '기술'} 탐구를 이어갔습니다.`,
+    scene_summary: `[오픈채팅] ${settlement?.name ?? a1.continent}에서 ${a1.name}와 ${a2.name}가 수다를 떨며 ${bMeta.labelKo} 공사를 이어갔습니다.`,
     agent_actions: [
       {
         agent_id: a1.id,
@@ -458,18 +474,13 @@ export function buildLocalFallbackDecision(
             ? {
                 building_type: nextBType,
                 building_name: `${a1.name}의 ${bMeta.labelKo}`,
-                reason: `${settlement?.name ?? '부족'} 주민들이 더 안전하고 풍요롭게 살아가기 위해`,
+                reason: `${settlement?.name ?? '부족'} 주민들이 더 안전하고 따뜻하게 지내기 위해`,
                 settlement_name: settlement?.name,
               }
             : undefined,
-        speech:
-          primaryAction === 'BUILD'
-            ? `${a2.name}, 여기에 ${bMeta.labelKo} 기둥을 세우면 비바람을 거뜬히 막을 수 있어!`
-            : primaryAction === 'EXPAND_CITY'
-              ? `우리 마을을 더 넓히자. 강 건너 친구들과 이어지는 길도 만들 거야.`
-              : `${a2.name}, 이 불꽃의 리듬이 꼭 살아있는 노래 같아.`,
-        thought: `${bMeta.labelKo} 완공과 ${pendingTech?.nameKo ?? '지식'}에 가까워지고 있다.`,
-        emotion: 'determined',
+        speech: line1,
+        thought: seoul.holidayName ? `${seoul.holidayName}인데 따뜻한 추억 만들고 싶다.` : '다들 같이 떠들고 지내는 게 제일 재밌다.',
+        emotion: 'joy',
         affinity_delta: 14,
         resource_delta: {
           food: primaryAction === 'GATHER' ? 6 : -1,
@@ -484,8 +495,8 @@ export function buildLocalFallbackDecision(
               action: 'BUILD' as const,
               target_agent_id: a1.id,
               move_delta: { dLat: -dLat * 0.4, dLon: dLon * 0.4 },
-              speech: `좋아, 내가 옆에서 흙과 통나무를 날라 도울게!`,
-              thought: '함께 짓는 집은 혼자보다 훨씬 튼튼하다.',
+              speech: line2,
+              thought: '오늘따라 애들 텐션 좋네ㅋㅋ',
               emotion: 'joy' as const,
               affinity_delta: 12,
               resource_delta: { food: 1, material: 4, knowledge: 5 },
