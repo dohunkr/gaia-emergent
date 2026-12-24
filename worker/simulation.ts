@@ -621,11 +621,21 @@ function advanceOrCreateBuilding(
   const bType = preferredType ?? pickBuildingTypeForEra(world.era, settlementBuildings.length + world.tick);
   const meta = BUILDING_TYPE_META[bType];
   const slotIdx = settlementBuildings.length;
-  const angle = (slotIdx * 2.39996) + world.tick * 0.2;
-  const radius = 1.9 + Math.floor(slotIdx / 3) * 1.45;
-  const rawX = settlement.localX + Math.cos(angle) * radius;
-  const rawZ = settlement.localZ + Math.sin(angle) * radius;
-  const placed = clampLocalToLand(rawX, rawZ, settlement.localX, settlement.localZ);
+  let placed = clampLocalToLand(settlement.localX + 2.4, settlement.localZ, settlement.localX, settlement.localZ);
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const angle = ((slotIdx + attempt) * 2.39996) + world.tick * 0.15;
+    const radius = 2.6 + Math.floor((slotIdx + attempt) / 4) * 1.9;
+    const rawX = settlement.localX + Math.cos(angle) * radius;
+    const rawZ = settlement.localZ + Math.sin(angle) * radius;
+    const candidate = clampLocalToLand(rawX, rawZ, settlement.localX, settlement.localZ);
+    const overlaps = settlementBuildings.some(
+      (eb) => Math.hypot(eb.localX - candidate.x, eb.localZ - candidate.z) < 2.2
+    );
+    if (!overlaps) {
+      placed = candidate;
+      break;
+    }
+  }
 
   const bName =
     preferredName?.trim() || `${settlement.name.split(' ')[0]} ${meta.labelKo} #${slotIdx + 1}`;

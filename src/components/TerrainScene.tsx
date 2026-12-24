@@ -377,7 +377,8 @@ function TerrainBuilding({
   b: BuildingState;
   windowTex: THREE.CanvasTexture;
 }) {
-  const y = getTerrainHeight(b.localX, b.localZ);
+  // Always ground the building firmly on the terrain surface (never floating over a riverbank slope!)
+  const y = Math.max(WATER_LEVEL + 0.12, getTerrainHeight(b.localX, b.localZ));
   const progressRatio = Math.max(0.22, Math.min(1, b.progress / 100));
   const isBuilding = b.status === 'PLANNED' || b.status === 'CONSTRUCTING';
   const isDestroyed = b.status === 'DESTROYED';
@@ -408,15 +409,16 @@ function TerrainBuilding({
 
   return (
     <group position={[b.localX, y, b.localZ]}>
-      <mesh position={[0, 0.04, 0]} receiveShadow>
-        <cylinderGeometry args={[0.98, 1.1, 0.08, 12]} />
-        <meshStandardMaterial color={isBuilding ? '#9c7f57' : '#7a756c'} roughness={0.95} />
+      {/* Deep stone foundation skirt that extends downward into slopes so it NEVER floats */}
+      <mesh position={[0, -0.36, 0]} receiveShadow>
+        <cylinderGeometry args={[0.98, 1.12, 0.86, 12]} />
+        <meshStandardMaterial color={isBuilding ? '#8a7252' : '#706b63'} roughness={0.95} />
       </mesh>
 
       {isBuilding && (
         <mesh position={[0, 0.72, 0]}>
           <boxGeometry args={[1.4, 1.4, 1.4]} />
-          <meshBasicMaterial color="#fbbf24" wireframe transparent opacity={0.68} />
+          <meshBasicMaterial color="#fbbf24" wireframe transparent opacity={0.55} />
         </mesh>
       )}
 

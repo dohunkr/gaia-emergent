@@ -98,7 +98,18 @@ export function isWaterAtLocal(x: number, z: number): boolean {
   return getTerrainHeight(x, z) < WATER_LEVEL + 0.08;
 }
 
-/** Clamp local coordinate safely onto dry land inside the playable valley. */
+/** Check that a point AND a surrounding circular margin are safely on dry, flat land. */
+export function hasDryLandMargin(x: number, z: number, margin = 1.6): boolean {
+  if (isWaterAtLocal(x, z) || getTerrainHeight(x, z) < WATER_LEVEL + 0.45) return false;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+    const sx = x + Math.cos(a) * margin;
+    const sz = z + Math.sin(a) * margin;
+    if (isWaterAtLocal(sx, sz) || getTerrainHeight(sx, sz) < WATER_LEVEL + 0.25) return false;
+  }
+  return true;
+}
+
+/** Clamp local coordinate safely onto dry land inside the playable valley with bank margin. */
 export function clampLocalToLand(
   targetX: number,
   targetZ: number,
@@ -109,16 +120,16 @@ export function clampLocalToLand(
   const x = Math.max(-maxCoord, Math.min(maxCoord, targetX));
   const z = Math.max(-maxCoord, Math.min(maxCoord, targetZ));
 
-  if (!isWaterAtLocal(x, z) && getTerrainHeight(x, z) < 5.5) {
+  if (hasDryLandMargin(x, z, 1.5) && getTerrainHeight(x, z) < 5.2) {
     return { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)) };
   }
 
-  // Spiral push away from water or steep mountain peaks
-  for (const r of [1.2, 2.4, 3.8, 5.5]) {
+  // Spiral push away from water, riverbanks, or steep mountain peaks
+  for (const r of [1.4, 2.8, 4.2, 5.8, 7.2]) {
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
       const cx = Math.max(-maxCoord, Math.min(maxCoord, x + Math.cos(a) * r));
       const cz = Math.max(-maxCoord, Math.min(maxCoord, z + Math.sin(a) * r));
-      if (!isWaterAtLocal(cx, cz) && getTerrainHeight(cx, cz) < 5.2) {
+      if (hasDryLandMargin(cx, cz, 1.5) && getTerrainHeight(cx, cz) < 5.0) {
         return { x: Number(cx.toFixed(2)), z: Number(cz.toFixed(2)) };
       }
     }
