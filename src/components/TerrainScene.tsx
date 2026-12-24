@@ -22,6 +22,13 @@ import type {
   TradeRoute,
   WeatherType,
 } from '@shared/types';
+import {
+  AnimatedRiverWater,
+  HighCraftBuilding,
+  HighCraftRoads,
+  createCraftTexturePack,
+  createSmoothTerrainAlbedoTexture,
+} from './HighCraftModels';
 
 interface TerrainSceneProps {
   era: EraId;
@@ -62,10 +69,10 @@ function createSkyTexture(weather: WeatherType): THREE.CanvasTexture {
     grad.addColorStop(0.55, '#b6cde0');
     grad.addColorStop(1.0, '#e6eff7');
   } else {
-    grad.addColorStop(0.0, '#1e4b8a');
-    grad.addColorStop(0.35, '#5a9be0');
-    grad.addColorStop(0.65, '#a8d4f2');
-    grad.addColorStop(1.0, '#dbe9f4');
+    grad.addColorStop(0.0, '#1b4988');
+    grad.addColorStop(0.38, '#5a9ee0');
+    grad.addColorStop(0.68, '#b2d9f5');
+    grad.addColorStop(1.0, '#e2eef7');
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 8, 128);
@@ -74,80 +81,22 @@ function createSkyTexture(weather: WeatherType): THREE.CanvasTexture {
   return tex;
 }
 
-function createWindowTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 64, 128);
-  for (let y = 6; y < 122; y += 10) {
-    for (let x = 6; x < 58; x += 12) {
-      const lit = (x * 7 + y * 13) % 5 !== 0;
-      ctx.fillStyle = lit ? ((x + y) % 2 === 0 ? '#7dd3fc' : '#fde68a') : '#1e293b';
-      ctx.fillRect(x, y, 7, 6);
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function buildRealisticTerrainGeometry(): THREE.BufferGeometry {
-  // 72x72 gives lush detail at 3x higher FPS than 128x128
-  const segs = 72;
+function buildSmoothTerrainGeometry(): THREE.BufferGeometry {
+  const segs = 76;
   const geo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segs, segs);
   geo.rotateX(-Math.PI / 2);
-
   const pos = geo.attributes.position as THREE.BufferAttribute;
-  const colors = new Float32Array(pos.count * 3);
-  const color = new THREE.Color();
-
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    pos.setY(i, getTerrainHeight(x, z));
+    pos.setY(i, getTerrainHeight(pos.getX(i), pos.getZ(i)));
   }
   geo.computeVertexNormals();
-  const normals = geo.attributes.normal as THREE.BufferAttribute;
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    const y = pos.getY(i);
-    const ny = normals.getY(i);
-    const n = Math.sin(x * 0.65 + z * 0.35) * 0.04 + Math.cos(x * 1.15 - z * 0.85) * 0.025;
-
-    if (y < WATER_LEVEL - 0.12) {
-      color.set('#354038').offsetHSL(0, 0, n * 0.25);
-    } else if (y < WATER_LEVEL + 0.28) {
-      color.set('#d2bc8e').offsetHSL(0, 0, n * 0.35);
-    } else if (ny < 0.76 && y > 1.1) {
-      color.set('#7a766d').offsetHSL(0, 0, n * 0.5);
-    } else if (y > 6.5) {
-      color.set('#f1f5f9');
-    } else if (y > 4.0) {
-      color.set('#847f75').lerp(new THREE.Color('#e2e8f0'), (y - 4.0) / 2.6);
-    } else if (y > 1.75) {
-      color.set('#44753a').offsetHSL(0.012, n, n * 0.38);
-    } else {
-      color.set('#649844').offsetHSL(0.025 * Math.sin(z * 0.18), 0.05, n * 0.45);
-    }
-
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
-  }
-
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geo;
 }
 
-/** Lightweight GPU Points weather particles (Rain / Storm / Snow) */
 function WeatherParticles({ weather }: { weather: WeatherType }) {
   const ref = useRef<THREE.Points>(null);
   const active = weather === 'rain' || weather === 'storm' || weather === 'snow';
-  const count = weather === 'storm' ? 900 : weather === 'rain' ? 600 : 480;
+  const count = weather === 'storm' ? 850 : weather === 'rain' ? 560 : 450;
 
   const positions = useMemo(() => {
     const arr = new Float32Array(count * 3);
@@ -164,7 +113,7 @@ function WeatherParticles({ weather }: { weather: WeatherType }) {
     const dt = Math.min(rawDelta, 0.05);
     const attr = ref.current.geometry.attributes.position as THREE.BufferAttribute;
     const arr = attr.array as Float32Array;
-    const fallSpeed = weather === 'snow' ? 2.6 : weather === 'storm' ? 22 : 16;
+    const fallSpeed = weather === 'snow' ? 2.5 : weather === 'storm' ? 22 : 16;
     const driftX = weather === 'storm' ? -4.5 : weather === 'snow' ? 0.9 : 0;
 
     for (let i = 0; i < count; i++) {
@@ -195,34 +144,35 @@ function WeatherParticles({ weather }: { weather: WeatherType }) {
   );
 }
 
+/** Lush multi-tiered conifers + organic clustered broadleaf oaks + boulders */
 function NatureProps({ settlements }: { settlements: SettlementState[] }) {
   const { pines, oaks, rocks } = useMemo(() => {
     const pinesList: Array<{ x: number; y: number; z: number; s: number }> = [];
     const oaksList: Array<{ x: number; y: number; z: number; s: number }> = [];
     const rocksList: Array<{ x: number; y: number; z: number; s: number; ry: number }> = [];
 
-    for (let i = 0; i < 210; i++) {
+    for (let i = 0; i < 200; i++) {
       const rx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
       const rz = ((Math.sin(i * 78.233 + 1.3) * 24634.6345) % 1 + 1) % 1;
       const x = (rx - 0.5) * (TERRAIN_SIZE - 9);
       const z = (rz - 0.5) * (TERRAIN_SIZE - 9);
       if (isWaterAtLocal(x, z)) continue;
       const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + 0.34 || y > 5.0) continue;
-      if (settlements.some((s) => Math.hypot(s.localX - x, s.localZ - z) < 4.0)) continue;
+      if (y < WATER_LEVEL + 0.5 || y > 4.9) continue;
+      if (settlements.some((s) => Math.hypot(s.localX - x, s.localZ - z) < 4.5)) continue;
 
-      const s = 0.78 + (i % 5) * 0.14;
-      if (y > 1.8 || i % 2 === 0) pinesList.push({ x, y, z, s });
+      const s = 0.8 + (i % 5) * 0.14;
+      if (y > 1.75 || i % 2 === 0) pinesList.push({ x, y, z, s });
       else oaksList.push({ x, y, z, s });
     }
 
-    for (let i = 0; i < 58; i++) {
+    for (let i = 0; i < 55; i++) {
       const rx = ((Math.sin(i * 33.17 + 4.1) * 18932.11) % 1 + 1) % 1;
       const rz = ((Math.sin(i * 61.91 + 2.7) * 32917.47) % 1 + 1) % 1;
       const x = (rx - 0.5) * (TERRAIN_SIZE - 8);
       const z = (rz - 0.5) * (TERRAIN_SIZE - 8);
       const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL - 0.08 || y > 6.5) continue;
+      if (y < WATER_LEVEL - 0.05 || y > 6.5) continue;
       rocksList.push({ x, y, z, s: 0.28 + (i % 4) * 0.15, ry: i * 1.1 });
     }
 
@@ -231,9 +181,11 @@ function NatureProps({ settlements }: { settlements: SettlementState[] }) {
 
   const pTrunk = useRef<THREE.InstancedMesh>(null);
   const pLow = useRef<THREE.InstancedMesh>(null);
+  const pMid = useRef<THREE.InstancedMesh>(null);
   const pTop = useRef<THREE.InstancedMesh>(null);
   const oTrunk = useRef<THREE.InstancedMesh>(null);
-  const oCrown = useRef<THREE.InstancedMesh>(null);
+  const oCrownA = useRef<THREE.InstancedMesh>(null);
+  const oCrownB = useRef<THREE.InstancedMesh>(null);
   const rockRef = useRef<THREE.InstancedMesh>(null);
 
   useEffect(() => {
@@ -245,33 +197,46 @@ function NatureProps({ settlements }: { settlements: SettlementState[] }) {
       d.updateMatrix();
       pTrunk.current?.setMatrixAt(i, d.matrix);
 
-      d.position.set(t.x, t.y + 0.92 * t.s, t.z);
+      d.position.set(t.x, t.y + 0.88 * t.s, t.z);
+      d.scale.set(t.s * 1.05, t.s, t.s * 1.05);
       d.updateMatrix();
       pLow.current?.setMatrixAt(i, d.matrix);
 
-      d.position.set(t.x, t.y + 1.48 * t.s, t.z);
-      d.scale.set(t.s * 0.72, t.s * 0.85, t.s * 0.72);
+      d.position.set(t.x, t.y + 1.38 * t.s, t.z);
+      d.scale.set(t.s * 0.82, t.s * 0.9, t.s * 0.82);
+      d.updateMatrix();
+      pMid.current?.setMatrixAt(i, d.matrix);
+
+      d.position.set(t.x, t.y + 1.82 * t.s, t.z);
+      d.scale.set(t.s * 0.56, t.s * 0.78, t.s * 0.56);
       d.updateMatrix();
       pTop.current?.setMatrixAt(i, d.matrix);
     });
     if (pTrunk.current) pTrunk.current.instanceMatrix.needsUpdate = true;
     if (pLow.current) pLow.current.instanceMatrix.needsUpdate = true;
+    if (pMid.current) pMid.current.instanceMatrix.needsUpdate = true;
     if (pTop.current) pTop.current.instanceMatrix.needsUpdate = true;
 
     oaks.forEach((t, i) => {
-      d.position.set(t.x, t.y + 0.42 * t.s, t.z);
+      d.position.set(t.x, t.y + 0.45 * t.s, t.z);
       d.scale.set(t.s, t.s, t.s);
       d.rotation.set(0, i * 0.6, 0);
       d.updateMatrix();
       oTrunk.current?.setMatrixAt(i, d.matrix);
 
-      d.position.set(t.x, t.y + 1.05 * t.s, t.z);
-      d.scale.set(t.s * 1.1, t.s * 0.85, t.s * 1.05);
+      d.position.set(t.x, t.y + 1.08 * t.s, t.z);
+      d.scale.set(t.s * 1.08, t.s * 0.84, t.s * 1.04);
       d.updateMatrix();
-      oCrown.current?.setMatrixAt(i, d.matrix);
+      oCrownA.current?.setMatrixAt(i, d.matrix);
+
+      d.position.set(t.x + 0.34 * t.s, t.y + 1.24 * t.s, t.z - 0.18 * t.s);
+      d.scale.set(t.s * 0.75, t.s * 0.72, t.s * 0.78);
+      d.updateMatrix();
+      oCrownB.current?.setMatrixAt(i, d.matrix);
     });
     if (oTrunk.current) oTrunk.current.instanceMatrix.needsUpdate = true;
-    if (oCrown.current) oCrown.current.instanceMatrix.needsUpdate = true;
+    if (oCrownA.current) oCrownA.current.instanceMatrix.needsUpdate = true;
+    if (oCrownB.current) oCrownB.current.instanceMatrix.needsUpdate = true;
 
     rocks.forEach((r, i) => {
       d.position.set(r.x, r.y + r.s * 0.22, r.z);
@@ -290,21 +255,31 @@ function NatureProps({ settlements }: { settlements: SettlementState[] }) {
         <meshStandardMaterial color="#5c3a21" roughness={0.95} />
       </instancedMesh>
       <instancedMesh ref={pLow} args={[undefined, undefined, Math.max(1, pines.length)]} castShadow>
-        <coneGeometry args={[0.58, 1.05, 6]} />
-        <meshStandardMaterial color="#23532d" roughness={0.86} />
+        <coneGeometry args={[0.62, 0.95, 7]} />
+        <meshStandardMaterial color="#214d2b" roughness={0.88} />
+      </instancedMesh>
+      <instancedMesh ref={pMid} args={[undefined, undefined, Math.max(1, pines.length)]}>
+        <coneGeometry args={[0.56, 0.88, 7]} />
+        <meshStandardMaterial color="#2a6134" roughness={0.86} />
       </instancedMesh>
       <instancedMesh ref={pTop} args={[undefined, undefined, Math.max(1, pines.length)]}>
-        <coneGeometry args={[0.48, 0.95, 6]} />
-        <meshStandardMaterial color="#2f6b38" roughness={0.84} />
+        <coneGeometry args={[0.48, 0.8, 7]} />
+        <meshStandardMaterial color="#367a42" roughness={0.84} />
       </instancedMesh>
+
       <instancedMesh ref={oTrunk} args={[undefined, undefined, Math.max(1, oaks.length)]}>
-        <cylinderGeometry args={[0.08, 0.14, 0.9, 5]} />
+        <cylinderGeometry args={[0.08, 0.14, 0.95, 6]} />
         <meshStandardMaterial color="#6b4423" roughness={0.95} />
       </instancedMesh>
-      <instancedMesh ref={oCrown} args={[undefined, undefined, Math.max(1, oaks.length)]} castShadow>
-        <dodecahedronGeometry args={[0.58, 0]} />
-        <meshStandardMaterial color="#4c8c33" roughness={0.85} />
+      <instancedMesh ref={oCrownA} args={[undefined, undefined, Math.max(1, oaks.length)]} castShadow>
+        <icosahedronGeometry args={[0.58, 1]} />
+        <meshStandardMaterial color="#488532" roughness={0.86} />
       </instancedMesh>
+      <instancedMesh ref={oCrownB} args={[undefined, undefined, Math.max(1, oaks.length)]}>
+        <icosahedronGeometry args={[0.5, 1]} />
+        <meshStandardMaterial color="#5ea13f" roughness={0.84} />
+      </instancedMesh>
+
       <instancedMesh ref={rockRef} args={[undefined, undefined, Math.max(1, rocks.length)]}>
         <dodecahedronGeometry args={[0.5, 0]} />
         <meshStandardMaterial color="#807a72" roughness={0.92} />
@@ -313,239 +288,7 @@ function NatureProps({ settlements }: { settlements: SettlementState[] }) {
   );
 }
 
-/** Clean dirt paths along each bank + ONE neat wooden bridge over the river */
-function TerrainRoads({ routes }: { routes: TradeRoute[] }) {
-  return (
-    <group>
-      {routes.map((r) => {
-        const steps = 18;
-        const segments: Array<{ pos: [number, number, number]; rotY: number; len: number; isBridge: boolean }> = [];
-        for (let i = 0; i < steps; i++) {
-          const t0 = i / steps;
-          const t1 = (i + 1) / steps;
-          const x0 = THREE.MathUtils.lerp(r.fromX, r.toX, t0);
-          const z0 = THREE.MathUtils.lerp(r.fromZ, r.toZ, t0);
-          const x1 = THREE.MathUtils.lerp(r.fromX, r.toX, t1);
-          const z1 = THREE.MathUtils.lerp(r.fromZ, r.toZ, t1);
-          const mx = (x0 + x1) / 2;
-          const mz = (z0 + z1) / 2;
-          const isBridge = isWaterAtLocal(mx, mz);
-          const my = isBridge ? WATER_LEVEL + 0.28 : getTerrainHeight(mx, mz) + 0.04;
-          const len = Math.hypot(x1 - x0, z1 - z0) + 0.06;
-          const rotY = Math.atan2(x1 - x0, z1 - z0);
-          segments.push({ pos: [mx, my, mz], rotY, len, isBridge });
-        }
-
-        return (
-          <group key={r.id}>
-            {segments.map((seg, i) => (
-              <group key={i} position={seg.pos} rotation={[0, seg.rotY, 0]}>
-                <mesh receiveShadow>
-                  <boxGeometry args={[seg.isBridge ? 0.92 : 0.42, seg.isBridge ? 0.1 : 0.03, seg.len]} />
-                  <meshStandardMaterial
-                    color={r.kind === 'data' ? '#06b6d4' : seg.isBridge ? '#8b5a2b' : '#b89f78'}
-                    emissive={r.kind === 'data' ? '#0891b2' : '#000000'}
-                    emissiveIntensity={r.kind === 'data' ? 0.8 : 0}
-                    roughness={0.9}
-                  />
-                </mesh>
-                {seg.isBridge && (
-                  <>
-                    <mesh position={[-0.44, 0.22, 0]}>
-                      <boxGeometry args={[0.06, 0.28, seg.len]} />
-                      <meshStandardMaterial color="#5c3a21" />
-                    </mesh>
-                    <mesh position={[0.44, 0.22, 0]}>
-                      <boxGeometry args={[0.06, 0.28, seg.len]} />
-                      <meshStandardMaterial color="#5c3a21" />
-                    </mesh>
-                  </>
-                )}
-              </group>
-            ))}
-          </group>
-        );
-      })}
-    </group>
-  );
-}
-
-function TerrainBuilding({
-  b,
-  windowTex,
-}: {
-  b: BuildingState;
-  windowTex: THREE.CanvasTexture;
-}) {
-  // Always ground the building firmly on the terrain surface (never floating over a riverbank slope!)
-  const y = Math.max(WATER_LEVEL + 0.12, getTerrainHeight(b.localX, b.localZ));
-  const progressRatio = Math.max(0.22, Math.min(1, b.progress / 100));
-  const isBuilding = b.status === 'PLANNED' || b.status === 'CONSTRUCTING';
-  const isDestroyed = b.status === 'DESTROYED';
-  const bodyRef = useRef<THREE.Group>(null);
-  const flameRef = useRef<THREE.Mesh>(null);
-
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (bodyRef.current) {
-      const targetScaleY = isDestroyed ? 0.25 : b.status === 'COMPLETE' ? 1 : progressRatio;
-      bodyRef.current.scale.y = THREE.MathUtils.lerp(bodyRef.current.scale.y, targetScaleY, 0.08);
-    }
-    if (flameRef.current) {
-      flameRef.current.scale.y = 0.85 + Math.sin(t * 11 + b.localZ) * 0.25;
-    }
-  });
-
-  if (isDestroyed) {
-    return (
-      <group position={[b.localX, y, b.localZ]}>
-        <mesh position={[0, 0.14, 0]}>
-          <dodecahedronGeometry args={[0.52, 0]} />
-          <meshStandardMaterial color="#292524" roughness={0.98} />
-        </mesh>
-      </group>
-    );
-  }
-
-  return (
-    <group position={[b.localX, y, b.localZ]}>
-      {/* Deep stone foundation skirt that extends downward into slopes so it NEVER floats */}
-      <mesh position={[0, -0.36, 0]} receiveShadow>
-        <cylinderGeometry args={[0.98, 1.12, 0.86, 12]} />
-        <meshStandardMaterial color={isBuilding ? '#8a7252' : '#706b63'} roughness={0.95} />
-      </mesh>
-
-      {isBuilding && (
-        <mesh position={[0, 0.72, 0]}>
-          <boxGeometry args={[1.4, 1.4, 1.4]} />
-          <meshBasicMaterial color="#fbbf24" wireframe transparent opacity={0.55} />
-        </mesh>
-      )}
-
-      <group ref={bodyRef} scale={[1, progressRatio, 1]}>
-        {b.type === 'campfire' && (
-          <>
-            <mesh position={[0, 0.14, 0]}>
-              <torusGeometry args={[0.38, 0.09, 5, 8]} />
-              <meshStandardMaterial color="#57534e" roughness={0.95} />
-            </mesh>
-            <mesh ref={flameRef} position={[0, 0.44, 0]}>
-              <coneGeometry args={[0.25, 0.7, 6]} />
-              <meshStandardMaterial color="#fb923c" emissive="#f97316" emissiveIntensity={3.0} />
-            </mesh>
-          </>
-        )}
-
-        {b.type === 'hut' && (
-          <>
-            <mesh position={[0, 0.48, 0]} castShadow>
-              <cylinderGeometry args={[0.6, 0.68, 0.9, 10]} />
-              <meshStandardMaterial color="#d2b48c" roughness={0.92} />
-            </mesh>
-            <mesh position={[0, 1.12, 0]} castShadow>
-              <coneGeometry args={[0.92, 0.86, 10]} />
-              <meshStandardMaterial color="#9a6b2e" roughness={0.95} />
-            </mesh>
-            <mesh position={[0, 0.34, 0.63]}>
-              <boxGeometry args={[0.24, 0.4, 0.06]} />
-              <meshStandardMaterial
-                color={b.status === 'COMPLETE' ? '#fde68a' : '#4a3520'}
-                emissive={b.status === 'COMPLETE' ? '#f59e0b' : '#000000'}
-                emissiveIntensity={b.status === 'COMPLETE' ? 1.5 : 0}
-              />
-            </mesh>
-          </>
-        )}
-
-        {b.type === 'farm' && (
-          <mesh position={[0, 0.12, 0]} receiveShadow>
-            <boxGeometry args={[1.65, 0.18, 1.35]} />
-            <meshStandardMaterial color="#65a30d" roughness={0.92} />
-          </mesh>
-        )}
-
-        {(b.type === 'granary' || b.type === 'house') && (
-          <>
-            <mesh position={[0, 0.66, 0]} castShadow>
-              <boxGeometry args={[1.22, 1.25, 1.02]} />
-              <meshStandardMaterial color={b.type === 'granary' ? '#e5d3b3' : '#f1f5f9'} roughness={0.78} />
-            </mesh>
-            <mesh position={[0, 1.52, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-              <coneGeometry args={[1.05, 0.76, 4]} />
-              <meshStandardMaterial color={b.type === 'granary' ? '#b45309' : '#1e3a5f'} roughness={0.7} />
-            </mesh>
-            <mesh position={[0, 0.68, 0.53]}>
-              <boxGeometry args={[0.3, 0.24, 0.04]} />
-              <meshBasicMaterial color={b.status === 'COMPLETE' ? '#fde047' : '#334155'} />
-            </mesh>
-          </>
-        )}
-
-        {b.type === 'wall' && (
-          <mesh position={[0, 0.85, 0]} castShadow>
-            <boxGeometry args={[1.8, 1.6, 0.52]} />
-            <meshStandardMaterial color="#94a3b8" roughness={0.86} />
-          </mesh>
-        )}
-
-        {b.type === 'temple' && (
-          <>
-            <mesh position={[0, 0.7, 0]} castShadow>
-              <boxGeometry args={[1.4, 1.3, 1.4]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
-            </mesh>
-            <mesh position={[0, 1.9, 0]} castShadow>
-              <coneGeometry args={[1.2, 1.3, 4]} />
-              <meshStandardMaterial color="#eab308" emissive="#ca8a04" emissiveIntensity={0.4} roughness={0.35} />
-            </mesh>
-          </>
-        )}
-
-        {b.type === 'factory' && (
-          <>
-            <mesh position={[0, 0.9, 0]} castShadow>
-              <boxGeometry args={[1.65, 1.75, 1.2]} />
-              <meshStandardMaterial color="#64748b" roughness={0.72} />
-            </mesh>
-            <mesh position={[0.45, 2.3, -0.22]}>
-              <cylinderGeometry args={[0.16, 0.24, 1.6, 7]} />
-              <meshStandardMaterial color="#334155" />
-            </mesh>
-          </>
-        )}
-
-        {b.type === 'skyscraper' && (
-          <mesh position={[0, 2.9, 0]} castShadow>
-            <boxGeometry args={[1.12, 5.6, 1.12]} />
-            <meshStandardMaterial
-              map={windowTex}
-              emissiveMap={windowTex}
-              emissive="#38bdf8"
-              emissiveIntensity={b.status === 'COMPLETE' ? 0.9 : 0.15}
-              roughness={0.22}
-              metalness={0.78}
-            />
-          </mesh>
-        )}
-
-        {b.type === 'datacenter' && (
-          <mesh position={[0, 0.85, 0]}>
-            <sphereGeometry args={[0.92, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshStandardMaterial
-              color="#06b6d4"
-              emissive="#0891b2"
-              emissiveIntensity={b.status === 'COMPLETE' ? 1.5 : 0.3}
-              transparent
-              opacity={0.78}
-            />
-          </mesh>
-        )}
-      </group>
-    </group>
-  );
-}
-
-/** Articulated walking / swimming AI villager + gravestone if dead */
+/** Stylized RPG Villager Character with hair, tunic belt, cloak, tool, walking/swimming animation & tombstone */
 function TerrainAgent({
   agent,
   selected,
@@ -558,7 +301,7 @@ function TerrainAgent({
   const rootRef = useRef<THREE.Group>(null);
   const leftLegRef = useRef<THREE.Mesh>(null);
   const rightLegRef = useRef<THREE.Mesh>(null);
-  const rightArmRef = useRef<THREE.Mesh>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
 
   const seed = useMemo(() => {
     let h = 0;
@@ -566,8 +309,11 @@ function TerrainAgent({
     return h;
   }, [agent.id]);
 
-  const currentPos = useRef(new THREE.Vector3(agent.localX, getTerrainHeight(agent.localX, agent.localZ), agent.localZ));
+  const currentPos = useRef(
+    new THREE.Vector3(agent.localX, Math.max(WATER_LEVEL + 0.1, getTerrainHeight(agent.localX, agent.localZ)), agent.localZ)
+  );
   const color = agent.isChildModel ? '#22d3ee' : TRIBE_INFO[agent.tribeId]?.color ?? '#f97316';
+  const hairColor = seed % 3 === 0 ? '#1e293b' : seed % 3 === 1 ? '#5c3a21' : '#7c2d12';
 
   useFrame(({ clock }, rawDelta) => {
     if (!rootRef.current || agent.alive === false) return;
@@ -588,12 +334,10 @@ function TerrainAgent({
     const walkCycle = Math.sin(t * 7.5 + seed);
 
     if (inWater) {
-      // Swimming posture right on the river surface!
       currentPos.current.y = WATER_LEVEL - 0.1 + Math.sin(t * 5 + seed) * 0.05;
       rootRef.current.rotation.x = Math.PI / 2.2;
     } else {
-      const groundY = getTerrainHeight(currentPos.current.x, currentPos.current.z);
-      currentPos.current.y = groundY + Math.abs(walkCycle) * 0.04;
+      currentPos.current.y = getTerrainHeight(currentPos.current.x, currentPos.current.z) + Math.abs(walkCycle) * 0.04;
       rootRef.current.rotation.x = 0;
     }
 
@@ -616,7 +360,6 @@ function TerrainAgent({
     }
   });
 
-  // Render Stone Tombstone (묘비) if deceased
   if (agent.alive === false) {
     const gy = Math.max(WATER_LEVEL + 0.02, getTerrainHeight(agent.localX, agent.localZ));
     return (
@@ -654,34 +397,60 @@ function TerrainAgent({
           <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} />
         </mesh>
       )}
+      {/* Boots/Legs */}
       <mesh ref={leftLegRef} position={[-0.08, 0.16, 0]}>
-        <boxGeometry args={[0.1, 0.3, 0.1]} />
-        <meshStandardMaterial color="#334155" />
+        <boxGeometry args={[0.1, 0.3, 0.11]} />
+        <meshStandardMaterial color="#292524" />
       </mesh>
       <mesh ref={rightLegRef} position={[0.08, 0.16, 0]}>
-        <boxGeometry args={[0.1, 0.3, 0.1]} />
-        <meshStandardMaterial color="#334155" />
+        <boxGeometry args={[0.1, 0.3, 0.11]} />
+        <meshStandardMaterial color="#292524" />
       </mesh>
+      {/* Belted Tunic & Cape */}
       <mesh position={[0, 0.48, 0]} castShadow>
-        <boxGeometry args={[0.3, 0.38, 0.18]} />
+        <cylinderGeometry args={[0.15, 0.2, 0.42, 8]} />
         <meshStandardMaterial
           color={color}
           emissive={agent.isChildModel || selected ? color : '#000000'}
-          emissiveIntensity={agent.isChildModel ? 0.55 : 0.25}
-          roughness={0.55}
+          emissiveIntensity={agent.isChildModel ? 0.5 : 0.2}
+          roughness={0.62}
         />
       </mesh>
-      <mesh ref={rightArmRef} position={[0.22, 0.48, 0]}>
-        <boxGeometry args={[0.09, 0.3, 0.09]} />
-        <meshStandardMaterial color="#fde68a" />
+      <mesh position={[0, 0.38, 0]}>
+        <cylinderGeometry args={[0.18, 0.18, 0.07, 8]} />
+        <meshStandardMaterial color="#451a03" />
       </mesh>
-      <mesh position={[0, 0.82, 0]}>
-        <sphereGeometry args={[0.17, 10, 10]} />
-        <meshStandardMaterial color={agent.isChildModel ? '#e0f2fe' : '#fde68a'} />
+      {/* Right arm + tiny hammer when building */}
+      <group ref={rightArmRef} position={[0.21, 0.56, 0]}>
+        <mesh position={[0, -0.1, 0]}>
+          <boxGeometry args={[0.08, 0.26, 0.08]} />
+          <meshStandardMaterial color="#f5d0b5" />
+        </mesh>
+        {agent.action === 'BUILD' && (
+          <group position={[0, -0.22, 0.14]} rotation={[0.5, 0, 0]}>
+            <mesh>
+              <cylinderGeometry args={[0.02, 0.02, 0.28, 5]} />
+              <meshStandardMaterial color="#78350f" />
+            </mesh>
+            <mesh position={[0, 0.14, 0]}>
+              <boxGeometry args={[0.08, 0.08, 0.14]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.6} />
+            </mesh>
+          </group>
+        )}
+      </group>
+      {/* Head + Hair Cap */}
+      <mesh position={[0, 0.84, 0]}>
+        <sphereGeometry args={[0.17, 12, 12]} />
+        <meshStandardMaterial color={agent.isChildModel ? '#e0f2fe' : '#f5d0b5'} />
       </mesh>
-      {/* Only mount DOM Html label for the SELECTED agent to eliminate lag */}
+      <mesh position={[0, 0.91, -0.02]}>
+        <sphereGeometry args={[0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+        <meshStandardMaterial color={agent.isChildModel ? '#0284c7' : hairColor} />
+      </mesh>
+
       {selected && (
-        <Html position={[0, 1.45, 0]} center distanceFactor={20} zIndexRange={[10, 0]}>
+        <Html position={[0, 1.48, 0]} center distanceFactor={20} zIndexRange={[10, 0]}>
           <div className="speech-pill selected" style={{ maxWidth: 180 }}>
             <strong style={{ color, marginRight: 4 }}>{agent.name}</strong>
             <span>{agent.speech.slice(0, 22)}{agent.speech.length > 22 ? '…' : ''}</span>
@@ -753,8 +522,7 @@ function ShaitanAvatar({
       }
     }
 
-    const groundY = Math.max(WATER_LEVEL + 0.05, getTerrainHeight(posRef.current.x, posRef.current.z));
-    posRef.current.y = groundY;
+    posRef.current.y = Math.max(WATER_LEVEL + 0.05, getTerrainHeight(posRef.current.x, posRef.current.z));
     groupRef.current.position.copy(posRef.current);
     groupRef.current.rotation.y = facingRef.current;
 
@@ -875,25 +643,26 @@ export function TerrainScene({
 }: TerrainSceneProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const sunRef = useRef<THREE.DirectionalLight>(null);
-  const waterRef = useRef<THREE.Mesh>(null);
   const sunAngleRef = useRef(0.65);
 
-  const terrainGeo = useMemo(() => buildRealisticTerrainGeometry(), []);
+  const terrainGeo = useMemo(() => buildSmoothTerrainGeometry(), []);
+  const terrainAlbedo = useMemo(() => createSmoothTerrainAlbedoTexture(), []);
   const skyTex = useMemo(() => createSkyTexture(weather), [weather]);
-  const windowTex = useMemo(() => createWindowTexture(), []);
+  const craftTextures = useMemo(() => createCraftTexturePack(), []);
 
   useEffect(() => {
     return () => {
       terrainGeo.dispose();
-      windowTex.dispose();
+      terrainAlbedo.dispose();
+      craftTextures.dispose();
     };
-  }, [terrainGeo, windowTex]);
+  }, [terrainGeo, terrainAlbedo, craftTextures]);
 
   useEffect(() => {
     return () => skyTex.dispose();
   }, [skyTex]);
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     if (sunRef.current && dayNightSpeed > 0) {
       sunAngleRef.current += dt * 0.03 * dayNightSpeed;
@@ -904,9 +673,6 @@ export function TerrainScene({
         Math.sin(sunAngleRef.current) * 20
       );
     }
-    if (waterRef.current) {
-      waterRef.current.position.y = WATER_LEVEL + Math.sin(clock.getElapsedTime() * 1.4) * 0.025;
-    }
   });
 
   const handleTerrainClick = (e: ThreeEvent<MouseEvent>) => {
@@ -916,12 +682,13 @@ export function TerrainScene({
   };
 
   const lockTarget = lockTargetId ? agents.find((a) => a.id === lockTargetId) : null;
-  const fogColor = weather === 'storm' ? '#334155' : weather === 'rain' ? '#6d8aa6' : weather === 'snow' ? '#d4e4f2' : '#b8d4ea';
-  const sunIntensity = weather === 'storm' ? 0.95 : weather === 'rain' || weather === 'cloudy' ? 1.45 : 2.35;
+  const fogColor =
+    weather === 'storm' ? '#334155' : weather === 'rain' ? '#6d8aa6' : weather === 'snow' ? '#d4e4f2' : '#c4ddf0';
+  const sunIntensity = weather === 'storm' ? 0.95 : weather === 'rain' || weather === 'cloudy' ? 1.45 : 2.4;
 
   return (
     <>
-      <fog attach="fog" args={[fogColor, 38, 98]} />
+      <fog attach="fog" args={[fogColor, 40, 102]} />
 
       <mesh>
         <sphereGeometry args={[92, 16, 12]} />
@@ -930,8 +697,8 @@ export function TerrainScene({
 
       <WeatherParticles weather={weather} />
 
-      <ambientLight intensity={weather === 'storm' ? 0.35 : 0.62} color="#e0f2fe" />
-      <hemisphereLight args={['#bae6fd', '#4d6b34', 0.68]} />
+      <ambientLight intensity={weather === 'storm' ? 0.35 : 0.65} color="#e0f2fe" />
+      <hemisphereLight args={['#bae6fd', '#4d6b34', 0.72]} />
       <directionalLight
         ref={sunRef}
         position={[24, 30, 18]}
@@ -946,44 +713,31 @@ export function TerrainScene({
         shadow-bias={-0.0006}
       />
 
+      {/* Smooth 512x512 procedural albedo terrain — ZERO zig-zag sawtooth riverbanks! */}
       <mesh geometry={terrainGeo} receiveShadow onClick={handleTerrainClick}>
-        <meshStandardMaterial vertexColors roughness={0.9} metalness={0.04} />
+        <meshStandardMaterial map={terrainAlbedo} roughness={0.92} metalness={0.03} />
       </mesh>
 
-      <mesh
-        ref={waterRef}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, WATER_LEVEL, 0]}
-        receiveShadow
-        onClick={handleTerrainClick}
-      >
-        <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
-        <meshStandardMaterial
-          color={weather === 'storm' ? '#0f3f5c' : '#1e88b5'}
-          roughness={0.16}
-          metalness={0.28}
-          transparent
-          opacity={0.86}
-        />
-      </mesh>
+      {/* Flowing GLSL animated river */}
+      <AnimatedRiverWater stormy={weather === 'storm' || weather === 'rain'} />
 
       <NatureProps settlements={settlements} />
-      <TerrainRoads routes={tradeRoutes} />
+      <HighCraftRoads routes={tradeRoutes} textures={craftTextures} />
 
       {buildings.map((b) => (
-        <TerrainBuilding key={b.id} b={b} windowTex={windowTex} />
+        <HighCraftBuilding key={b.id} b={b} textures={craftTextures} />
       ))}
 
       {showLabels &&
         settlements.map((s) => {
-          const sy = getTerrainHeight(s.localX, s.localZ) + 2.8;
+          const sy = getTerrainHeight(s.localX, s.localZ) + 3.0;
           return (
             <Html key={s.id} position={[s.localX, sy, s.localZ]} center distanceFactor={28} zIndexRange={[12, 0]}>
               <div
                 style={{
-                  padding: '3px 8px',
+                  padding: '3px 9px',
                   borderRadius: 999,
-                  background: 'rgba(8, 12, 24, 0.84)',
+                  background: 'rgba(8, 12, 24, 0.86)',
                   border: '1px solid rgba(56, 189, 248, 0.5)',
                   whiteSpace: 'nowrap',
                   textAlign: 'center',

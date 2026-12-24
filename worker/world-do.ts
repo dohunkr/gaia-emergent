@@ -9,6 +9,7 @@ import {
   type WorldSnapshot,
 } from '../shared/types';
 import { getEraDef } from '../shared/eras';
+import { TRIBE_VALLEY_ANCHORS, clampLocalToLand, hasDryLandMargin } from '../shared/terrain';
 import {
   GeminiRotator,
   parseModelChain,
@@ -158,6 +159,25 @@ export class WorldEngine extends DurableObject<Env> {
         for (const a of parsed.agents) {
           if (typeof a.alive !== 'boolean') a.alive = true;
           if (typeof a.swimming !== 'boolean') a.swimming = false;
+        }
+        // Gently relocate any legacy settlement or building sitting too close to the river bank
+        for (const s of parsed.settlements) {
+          if (!hasDryLandMargin(s.localX, s.localZ, 2.2)) {
+            const ideal = TRIBE_VALLEY_ANCHORS[s.tribeId] ?? { x: s.localX < 0 ? -12 : 12, z: s.localZ };
+            const safe = clampLocalToLand(ideal.x, ideal.z, ideal.x, ideal.z);
+            s.localX = safe.x;
+            s.localZ = safe.z;
+          }
+        }
+        for (const b of parsed.buildings) {
+          if (!hasDryLandMargin(b.localX, b.localZ, 1.8)) {
+            const s = parsed.settlements.find((st) => st.id === b.settlementId);
+            const fx = s ? s.localX : b.localX < 0 ? -12 : 12;
+            const fz = s ? s.localZ : b.localZ;
+            const safe = clampLocalToLand(fx + 2.5, fz + 1.2, fx, fz);
+            b.localX = safe.x;
+            b.localZ = safe.z;
+          }
         }
         this.world = parsed;
         this.lastPersistedTick = this.world.tick;

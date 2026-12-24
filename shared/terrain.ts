@@ -137,14 +137,14 @@ export function clampLocalToLand(
   return { x: Number(fallbackX.toFixed(2)), z: Number(fallbackZ.toFixed(2)) };
 }
 
-/** Curated local valley camp anchors for the 6 tribes so all sit on lush habitable banks. */
+/** Curated local valley camp anchors well inland on lush flat terraces (never touching river). */
 export const TRIBE_VALLEY_ANCHORS: Record<string, { x: number; z: number }> = {
-  tribe_rift: { x: -7.5, z: 3.5 },
-  tribe_meso: { x: 8.2, z: 2.0 },
-  tribe_east: { x: -6.8, z: -5.5 },
-  tribe_euro: { x: 7.4, z: -7.5 },
-  tribe_indus: { x: -9.5, z: 10.5 },
-  tribe_amer: { x: 9.8, z: 10.2 },
+  tribe_rift: { x: -12.5, z: 3.0 },
+  tribe_meso: { x: 13.0, z: 2.5 },
+  tribe_east: { x: -11.5, z: -7.5 },
+  tribe_euro: { x: 12.2, z: -8.5 },
+  tribe_indus: { x: -12.8, z: 12.5 },
+  tribe_amer: { x: 13.2, z: 11.8 },
 };
 
 export function computeSettlementTier(
